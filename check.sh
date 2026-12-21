@@ -249,6 +249,7 @@ with_session_bus() {
 
 rust_checks() {
     [ -f Cargo.toml ] || return 0
+    [ -d _local/caracterisation ] && export CUSTICON_REQUIRE_GOLDEN=1
     cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
 }
 

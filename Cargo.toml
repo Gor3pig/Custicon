@@ -15,6 +15,14 @@ name = "custicon"
 path = "src/main.rs"
 
 [dependencies]
+base64 = "0.22"
+cairo-rs = { version = "0.22", default-features = false, features = ["png"] }
+roxmltree = "0.21"
+thiserror = "2"
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["float_roundtrip"] }
+sha2 = "0.10"
 
 [lints.rust]
 unsafe_code = "forbid"

@@ -1,0 +1,15 @@
+pub const FACE_X: f64 = 0.5;
+pub const FACE_Y: f64 = 0.595;
+pub const GLYPH_SIZE: f64 = 0.1875;
+pub const OUTPUT_SIZE: u32 = 128;
+pub const SAMPLE_SIZE: i32 = 128;
+pub const SAMPLE_RADIUS: i32 = 4;
+pub const MIN_VISIBLE_ALPHA: f64 = 0.1;
+pub const MAX_FILE_BYTES: u64 = 2 * 1024 * 1024;
+pub const MAX_IMAGE_SIDE: u32 = 4096;
+pub const MAX_SVG_TAGS: usize = 20000;
+pub const MAX_SVG_DEPTH: usize = 200;
+pub const MAX_COORDINATE: f64 = 1e6;
+pub const MIN_DIMENSION: f64 = 1e-3;
+pub const MAX_STYLE_SIZE: f64 = 1000.0;
+pub const MAX_STYLE_OFFSET: f64 = 10.0;
