@@ -39,6 +39,10 @@ no_comments_in_sources() {
     local found
     found=$(git ls-files --cached --others --exclude-standard -- '*.py' '*meson.build' \
         | xargs -r grep -nE '^\s*(#|""")')
+    found+=$(git ls-files --cached --others --exclude-standard -- '*.rs' \
+        | xargs -r grep -nE '^\s*(//|/\*)')
+    found+=$(git ls-files --cached --others --exclude-standard -- '*Cargo.toml' '*rust-toolchain.toml' \
+        | xargs -r grep -nE '^\s*#')
     if [ -n "$found" ]; then
         printf '%s\n' "$found"
         return 1
@@ -61,7 +65,13 @@ versions_match() {
     config=$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' src/custicon/config.py)
     release=$(sed -n 's/^ *<release version="\([^"]*\)".*/\1/p' "data/$APP_ID.metainfo.xml.in" | head -n 1)
     printf 'meson.build %s, config.py %s, metainfo %s\n' "$meson" "$config" "$release"
-    [ -n "$meson" ] && [ "$meson" = "$config" ] && [ "$meson" = "$release" ]
+    [ -n "$meson" ] && [ "$meson" = "$config" ] && [ "$meson" = "$release" ] || return 1
+    if [ -f Cargo.toml ]; then
+        local cargo
+        cargo=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+        printf 'Cargo.toml %s\n' "$cargo"
+        [ "$cargo" = "$meson" ]
+    fi
 }
 
 validate_desktop_file() {
@@ -237,6 +247,11 @@ with_session_bus() {
     fi
 }
 
+rust_checks() {
+    [ -f Cargo.toml ] || return 0
+    cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
+}
+
 unit_tests() {
     CUSTICON_REQUIRE_METADATA=1 with_session_bus python3 -W ignore -m unittest discover -s tests -t .
 }
@@ -277,6 +292,7 @@ step "Translatable files are listed" translatable_files_are_listed
 step "Translations are complete" translations_are_complete
 step "French guillemets" french_guillemets_use_non_breaking_spaces
 step "French typography" french_typography_is_consistent
+step "Rust: format, lints and tests" rust_checks
 step "Unit tests" unit_tests
 step "Interface tests" interface_tests
 
