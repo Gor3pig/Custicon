@@ -208,7 +208,7 @@ impl Palette {
     pub fn new(title: &str, base: BaseChoice, on_changed: OnChanged) -> Rc<Self> {
         style::ensure();
         let root = adw::WrapBox::builder()
-            .child_spacing(6)
+            .child_spacing(4)
             .line_spacing(8)
             .accessible_role(gtk::AccessibleRole::Group)
             .build();

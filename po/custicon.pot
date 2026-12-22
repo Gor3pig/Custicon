@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: custicon\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 13:54+0100\n"
+"POT-Creation-Date: 2026-12-22 14:57+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -97,157 +97,157 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-#: src/ui/editor.rs:184
+#: src/ui/editor.rs:185
 msgid "Top Left"
 msgstr ""
 
-#: src/ui/editor.rs:185
+#: src/ui/editor.rs:186
 msgid "Top Right"
 msgstr ""
 
-#: src/ui/editor.rs:186
+#: src/ui/editor.rs:187
 msgid "Bottom Left"
 msgstr ""
 
-#: src/ui/editor.rs:187
+#: src/ui/editor.rs:188
 msgid "Bottom Right"
 msgstr ""
 
-#: src/ui/editor.rs:224 src/ui/editor.rs:529
+#: src/ui/editor.rs:225 src/ui/editor.rs:534
 msgid "Corner"
 msgstr ""
 
-#: src/ui/editor.rs:237
+#: src/ui/editor.rs:238
 msgid "SVG or PNG File…"
 msgstr ""
 
-#: src/ui/editor.rs:238
+#: src/ui/editor.rs:239
 msgid "Letters or Symbols…"
 msgstr ""
 
-#: src/ui/editor.rs:271 src/ui/editor.rs:387
+#: src/ui/editor.rs:272 src/ui/editor.rs:388
 msgid "Choose…"
 msgstr ""
 
-#: src/ui/editor.rs:272
+#: src/ui/editor.rs:273
 msgid "Other Sources"
 msgstr ""
 
-#: src/ui/editor.rs:277
+#: src/ui/editor.rs:278
 msgid "Corner Badge"
 msgstr ""
 
-#: src/ui/editor.rs:279
+#: src/ui/editor.rs:280
 msgid ""
 "A small colored disc with its own pictogram, next to the central one or on "
 "its own"
 msgstr ""
 
-#: src/ui/editor.rs:286 src/ui/editor.rs:504
+#: src/ui/editor.rs:287 src/ui/editor.rs:509
 msgid "Folder Tint"
 msgstr ""
 
-#: src/ui/editor.rs:296 src/ui/editor.rs:505
+#: src/ui/editor.rs:297 src/ui/editor.rs:510
 msgid "Pictogram Color"
 msgstr ""
 
-#: src/ui/editor.rs:306 src/ui/editor.rs:534
+#: src/ui/editor.rs:307 src/ui/editor.rs:539
 msgid "Badge Color"
 msgstr ""
 
-#: src/ui/editor.rs:316
+#: src/ui/editor.rs:317
 msgid "Letters or Symbols"
 msgstr ""
 
-#: src/ui/editor.rs:317
+#: src/ui/editor.rs:318
 msgid "Type 1 to 3 characters"
 msgstr ""
 
-#: src/ui/editor.rs:320
+#: src/ui/editor.rs:321
 msgid "Tint the Pictogram"
 msgstr ""
 
-#: src/ui/editor.rs:321
+#: src/ui/editor.rs:322
 msgid "For a file: applies the chosen color"
 msgstr ""
 
-#: src/ui/editor.rs:328
+#: src/ui/editor.rs:329
 msgid "Remove the central pictogram and keep only the corner badge"
 msgstr ""
 
-#: src/ui/editor.rs:334
+#: src/ui/editor.rs:335
 msgid "Styles"
 msgstr ""
 
-#: src/ui/editor.rs:340
+#: src/ui/editor.rs:341
 msgid "Size"
 msgstr ""
 
-#: src/ui/editor.rs:347
+#: src/ui/editor.rs:348
 msgid "Horizontal"
 msgstr ""
 
-#: src/ui/editor.rs:353
+#: src/ui/editor.rs:354
 msgid "Vertical"
 msgstr ""
 
-#: src/ui/editor.rs:357
+#: src/ui/editor.rs:358
 msgid "Badge Size"
 msgstr ""
 
-#: src/ui/editor.rs:382
+#: src/ui/editor.rs:383
 msgid "Suggestions"
 msgstr ""
 
-#: src/ui/editor.rs:384
+#: src/ui/editor.rs:385
 msgid "Badge Pictogram"
 msgstr ""
 
-#: src/ui/editor.rs:395
-msgid "Save Current Appearance…"
-msgstr ""
-
-#: src/ui/editor.rs:447
-msgid "Drag the pictogram to move it, scroll to resize it"
-msgstr ""
-
-#: src/ui/editor.rs:451
-msgid "%d px"
-msgstr ""
-
-#: src/ui/editor.rs:478
-msgid "Remove the central pictogram"
-msgstr ""
-
-#: src/ui/editor.rs:487
-msgid "After applying, press F5 in %s if the icon does not show up."
-msgstr ""
-
-#: src/ui/editor.rs:493
-msgid "Pictogram"
-msgstr ""
-
-#: src/ui/editor.rs:502
-msgid "Colors"
-msgstr ""
-
-#: src/ui/editor.rs:509
-msgid "Size and Position"
-msgstr ""
-
-#: src/ui/editor.rs:539
+#: src/ui/editor.rs:392
 msgid "No saved styles yet"
 msgstr ""
 
-#: src/ui/editor.rs:776
+#: src/ui/editor.rs:400
+msgid "Save Current Appearance…"
+msgstr ""
+
+#: src/ui/editor.rs:452
+msgid "Drag the pictogram to move it, scroll to resize it"
+msgstr ""
+
+#: src/ui/editor.rs:456
+msgid "%d px"
+msgstr ""
+
+#: src/ui/editor.rs:483
+msgid "Remove the central pictogram"
+msgstr ""
+
+#: src/ui/editor.rs:492
+msgid "After applying, press F5 in %s if the icon does not show up."
+msgstr ""
+
+#: src/ui/editor.rs:498
+msgid "Pictogram"
+msgstr ""
+
+#: src/ui/editor.rs:507
+msgid "Colors"
+msgstr ""
+
+#: src/ui/editor.rs:514
+msgid "Size and Position"
+msgstr ""
+
+#: src/ui/editor.rs:785
 msgid "Delete Style"
 msgstr ""
 
-#: src/ui/editor.rs:830
+#: src/ui/editor.rs:839
 msgid "“%s”"
 msgstr ""
 
-#: src/ui/editor.rs:831 src/ui/editor.rs:880 src/ui/picker.rs:675
+#: src/ui/editor.rs:840 src/ui/editor.rs:889 src/ui/picker.rs:675
 msgid "No pictogram chosen"
 msgstr ""
 

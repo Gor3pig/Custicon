@@ -747,6 +747,9 @@ fn styles_and_backups_are_kept(app: &adw::Application) -> TestResult {
     let editor = &stage.main.editor;
     stage.act("win.export-styles", None)?;
     assert!(stage.sees_text("There are no styles to export."));
+    editor.styles_button.popup();
+    until(|| editor.no_styles.is_mapped().then_some(())).ok_or("the empty list says nothing")?;
+    editor.styles_button.popdown();
     editor.folder_tint_palette.choose(Swatch::Color("#9141ac"));
     let mut appearance = stage.draft()?.appearance();
     stage.service.save_style("Purple", &appearance)?;
@@ -772,6 +775,7 @@ fn styles_and_backups_are_kept(app: &adw::Application) -> TestResult {
     assert_eq!(stage.draft()?.size, 1.0);
     let styles = &editor.styles_button;
     styles.popup();
+    assert!(!editor.no_styles.is_visible());
     stage.click("Small")?;
     let draft = stage.draft()?;
     assert_eq!((draft.size, draft.folder_tint.as_str()), (0.8, "#9141ac"));

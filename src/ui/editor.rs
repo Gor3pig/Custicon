@@ -108,6 +108,7 @@ pub struct Editor {
     badge_glyph_image: gtk::Image,
     badge_choose_button: gtk::Button,
     styles_list: gtk::ListBox,
+    pub no_styles: gtk::Label,
     styles_popover: gtk::Popover,
     save_style_button: gtk::Button,
     pictograms: Pictograms,
@@ -387,6 +388,10 @@ impl Editor {
                     .label(gettext("Choose…"))
                     .valign(gtk::Align::Center)
                     .build(),
+                no_styles: with_classes(
+                    gtk::Label::new(Some(&gettext("No saved styles yet"))),
+                    &["dim-label"],
+                ),
                 styles_list: gtk::ListBox::builder()
                     .selection_mode(gtk::SelectionMode::None)
                     .css_classes(["navigation-sidebar"])
@@ -536,10 +541,7 @@ impl Editor {
     }
 
     fn fill_styles(&self) {
-        let placeholder = gtk::Label::new(Some(&gettext("No saved styles yet")));
-        placeholder.add_css_class("dim-label");
-        set_margins(&placeholder, 12, 12, 0);
-        self.styles_list.set_placeholder(Some(&placeholder));
+        set_margins(&self.no_styles, 12, 12, 0);
         let scrolled = gtk::ScrolledWindow::builder()
             .hscrollbar_policy(gtk::PolicyType::Never)
             .propagate_natural_height(true)
@@ -549,6 +551,12 @@ impl Editor {
             .build();
         let content = vertical(6);
         set_margins(&content, 6, 6, 6);
+        self.no_styles
+            .bind_property("visible", &scrolled, "visible")
+            .sync_create()
+            .invert_boolean()
+            .build();
+        content.append(&self.no_styles);
         content.append(&scrolled);
         content.append(&self.save_style_button);
         self.styles_popover.set_child(Some(&content));
@@ -764,6 +772,7 @@ impl Editor {
     }
 
     pub fn set_styles(self: &Rc<Self>, names: &[String]) {
+        self.no_styles.set_visible(names.is_empty());
         self.styles_list.remove_all();
         for name in names {
             let choose = with_classes(
