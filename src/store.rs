@@ -20,7 +20,6 @@ const ICONS_DIR: &str = "icons";
 const GLYPHS_DIR: &str = "glyphs";
 const SETS_DIR: &str = "sets";
 const LOCK_PATIENCE: Duration = Duration::from_secs(15);
-const ABANDONED_AFTER: Duration = Duration::from_secs(60);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum GlyphFormat {
@@ -88,12 +87,6 @@ fn file_names(directory: &Path) -> Vec<String> {
         .collect();
     names.sort_unstable();
     names
-}
-
-fn is_abandoned(path: &Path) -> bool {
-    fs::metadata(path)
-        .and_then(|info| info.modified())
-        .is_ok_and(|time| time.elapsed().is_ok_and(|age| age >= ABANDONED_AFTER))
 }
 
 impl Store {
@@ -343,7 +336,7 @@ impl Transaction<'_> {
         for directory in [store.root.clone(), store.icons_dir(), store.glyphs_dir()] {
             for name in file_names(&directory) {
                 let path = directory.join(&name);
-                if name.ends_with(TEMPORARY_SUFFIX) && is_abandoned(&path) {
+                if name.ends_with(TEMPORARY_SUFFIX) && atomic::is_abandoned(&path) {
                     let _ = fs::remove_file(path);
                 }
             }

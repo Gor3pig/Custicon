@@ -1,7 +1,6 @@
 use std::cell::RefCell;
 use std::collections::HashSet;
 use std::fmt;
-use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
@@ -21,7 +20,7 @@ use crate::settings::{Glyph, Settings};
 use crate::store::{GlyphFormat, Store, Transaction};
 use crate::textglyph::text_to_svg;
 use crate::themes::{DEFAULT_THEME, IconTheme, ThemeCache};
-use crate::{dotdirectory, metadata};
+use crate::{atomic, dotdirectory, metadata};
 
 pub type Probe = Box<dyn Fn() -> String>;
 
@@ -481,7 +480,7 @@ impl Service {
         let mut outcome = Reset::FolderMissing;
         if target.is_dir() {
             outcome = Reset::KeptUserIcon;
-            if read_mark(&target, entry.backend)? == Some(self.store.icon_uri(&entry.digest)) {
+            if read_mark(&target, entry.backend)?.is_some_and(|uri| self.store.owns_uri(&uri)) {
                 let previous = entry.previous.as_deref();
                 write_mark(&target, previous, entry.backend, entry.directory_created)?;
                 outcome = Reset::Restored;
@@ -568,6 +567,8 @@ impl Service {
         let is_ours = current
             .as_deref()
             .is_some_and(|uri| self.store.owns_uri(uri));
+        let existing = is_ours.then_some(&entry);
+        let directory_created = directory_created(&target, entry.backend, existing);
         let moved = Entry {
             folder: key.clone(),
             previous: if is_ours {
@@ -575,7 +576,7 @@ impl Service {
             } else {
                 current.clone()
             },
-            directory_created: directory_created(&target, entry.backend, None),
+            directory_created,
             ..entry
         };
         transaction.put(moved.clone())?;
@@ -596,6 +597,9 @@ impl Service {
         };
         let removed = transaction.prune().unwrap_or_default();
         transaction.remove_temporary_files();
+        if customsets::recover(&self.store.sets_dir()) {
+            self.refresh_sets();
+        }
         removed
     }
 
@@ -767,7 +771,7 @@ impl Service {
 }
 
 pub(crate) fn write_export(path: &Path, data: &[u8]) -> Result<()> {
-    fs::write(path, data).map_err(|error| {
+    atomic::replace_document(path, data).map_err(|error| {
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         let reason = crate::input::os_error_text(&error);
         CusticonError::store(format!("cannot write {name}: {reason}"))

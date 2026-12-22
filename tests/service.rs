@@ -1,3 +1,6 @@
+#[path = "support/workspace.rs"]
+mod workspace;
+
 mod support;
 
 use std::cell::Cell;
@@ -14,69 +17,12 @@ use custicon::reports::{Reset, Status};
 use custicon::service::{Service, Surroundings};
 use custicon::settings::Settings;
 use custicon::store::Store;
-use gio::glib;
 use support::{Scratch, TestResult};
+use workspace::{PLAIN, Workspace};
 
 type Failure = Box<dyn std::error::Error>;
 
 const USER_ICON: &str = "file:///home/someone/my-icon.png";
-const PLAIN: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\"><path d=\"M0 0h16v16H0z\"/></svg>";
-
-struct Workspace(PathBuf);
-
-impl Workspace {
-    fn new(label: &str) -> std::io::Result<Self> {
-        let name = format!("custicon-service-{label}-{}", std::process::id());
-        let root = glib::user_cache_dir().join(name);
-        let theme = root.join("themes/Blue");
-        fs::create_dir_all(theme.join("scalable/places"))?;
-        fs::create_dir_all(root.join("folders"))?;
-        fs::write(
-            theme.join("index.theme"),
-            "[Icon Theme]\nName=Blue\nDirectories=scalable/places\n\n[scalable/places]\nSize=128\nMinSize=8\nMaxSize=512\nType=Scalable\nContext=Places\n",
-        )?;
-        for name in ["folder", "star-symbolic", "heart-symbolic"] {
-            fs::write(theme.join(format!("scalable/places/{name}.svg")), PLAIN)?;
-        }
-        fs::write(
-            theme.join("scalable/places/heart-symbolic.svg"),
-            PLAIN.replace("16v16H0", "9v9H0"),
-        )?;
-        Ok(Self(root))
-    }
-
-    fn service(&self, backend: Backend) -> Service {
-        let around = Surroundings {
-            theme_name: Box::new(|| "Blue".to_owned()),
-            accent_color: Box::new(|| "#3584e4".to_owned()),
-            search_dirs: Some(vec![self.0.join("themes")]),
-            backend,
-            icon_sets: PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("src/custicon"),
-        };
-        Service::new(Store::new(self.0.join("data")), around)
-    }
-
-    fn folder(&self, name: &str) -> std::io::Result<PathBuf> {
-        let folder = self.0.join("folders").join(name);
-        fs::create_dir_all(&folder)?;
-        fs::write(folder.join("note.txt"), "keep me")?;
-        Ok(folder)
-    }
-
-    fn icons(&self) -> usize {
-        let items = ["icons", "glyphs"].map(|name| fs::read_dir(self.0.join("data").join(name)));
-        items.into_iter().flatten().flatten().count()
-    }
-}
-
-impl Drop for Workspace {
-    fn drop(&mut self) {
-        for name in ["data", "folders/docs", "folders/moved"] {
-            let _ = fs::set_permissions(self.0.join(name), Permissions::from_mode(0o700));
-        }
-        let _ = fs::remove_dir_all(&self.0);
-    }
-}
 
 fn star() -> Settings {
     Settings::named("star-symbolic")
@@ -126,6 +72,47 @@ fn links_keep_their_own_icon() -> TestResult {
         assert!(refused.is_err_and(|e| e.to_string().starts_with("unusable folder path")));
     }
     assert!(service.store().all()?.is_empty());
+    Ok(())
+}
+
+fn an_older_icon_of_custicon_is_still_removed() -> TestResult {
+    let workspace = Workspace::new("older")?;
+    let service = workspace.service(Backend::Directory);
+    let folder = workspace.folder("docs")?;
+    let mark = folder.join(".directory");
+    fs::write(&mark, "[Desktop Entry]\nIcon=folder-music\n")?;
+    let before = fs::read_to_string(&mark)?;
+    service.apply(&folder, &star())?;
+    let older = fs::read_to_string(&mark)?;
+    service.apply(&folder, &heart())?;
+    fs::write(&mark, older)?;
+    assert_eq!(service.reset(&folder)?, Reset::Restored);
+    assert_eq!(fs::read_to_string(&mark)?, before);
+    fs::write(&mark, "[Desktop Entry]\nIcon=other\n")?;
+    service.apply(&folder, &star())?;
+    fs::write(&mark, "[Desktop Entry]\nIcon=chosen\n")?;
+    assert_eq!(service.reset(&folder)?, Reset::KeptUserIcon);
+    assert!(fs::read_to_string(&mark)?.contains("Icon=chosen"));
+    Ok(())
+}
+
+fn a_moved_folder_leaves_no_file_behind() -> TestResult {
+    let workspace = Workspace::new("trace")?;
+    let service = workspace.service(Backend::Directory);
+    let moved = workspace.0.join("folders/moved");
+    for has_own_file in [false, true] {
+        let folder = workspace.folder("docs")?;
+        let entry = service.apply(&folder, &star())?;
+        fs::rename(&folder, &moved)?;
+        if has_own_file {
+            fs::write(moved.join(".directory"), "[Desktop Entry]\nIcon=own\n")?;
+        }
+        let found = service.relocate(&entry.folder, &moved)?;
+        assert_eq!(found.directory_created, !has_own_file);
+        assert_eq!(service.reset(&moved)?, Reset::Restored);
+        assert_eq!(moved.join(".directory").exists(), has_own_file);
+        fs::remove_dir_all(&moved)?;
+    }
     Ok(())
 }
 
@@ -420,6 +407,8 @@ fn folders_are_customized_safely() -> TestResult {
         return Ok(());
     }
     failures_leave_everything_as_it_was()?;
+    an_older_icon_of_custicon_is_still_removed()?;
+    a_moved_folder_leaves_no_file_behind()?;
     a_theme_is_loaded_once_until_refreshed()?;
     the_accent_is_only_asked_when_needed()?;
     files_that_cannot_be_exchanged_are_explained()?;

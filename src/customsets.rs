@@ -25,6 +25,7 @@ pub const MAX_ICON_NAME: usize = 50;
 const INDEX_NAME: &str = "index.json";
 const META_NAME: &str = "meta.json";
 const SVG_SUFFIX: &str = ".svg";
+const PREVIOUS_NAME: &str = "previous";
 const TEMPORARY_PREFIX: &str = ".tmp-";
 const PRIVATE_MODE: u32 = 0o700;
 const MAX_ATTEMPTS: u32 = 1000;
@@ -378,11 +379,41 @@ fn swap(root: &Path, last: &Path, staging: &Path) -> io::Result<()> {
         return fs::rename(staging, last);
     }
     let previous = Staging::new(root)?;
-    let kept = previous.0.join("previous");
+    let kept = previous.0.join(PREVIOUS_NAME);
     fs::rename(last, &kept)?;
     fs::rename(staging, last).inspect_err(|_| {
         let _ = fs::rename(&kept, last);
     })
+}
+
+pub fn recover(root: &Path) -> bool {
+    let _guard = one_at_a_time();
+    let mut is_recovered = false;
+    for item in fs::read_dir(root).into_iter().flatten().flatten() {
+        let path = item.path();
+        let is_ours = item
+            .file_name()
+            .to_str()
+            .is_some_and(|name| name.starts_with(TEMPORARY_PREFIX));
+        if !is_ours || !is_real_directory(&path) || !atomic::is_abandoned(&path) {
+            continue;
+        }
+        let kept = path.join(PREVIOUS_NAME);
+        if is_real_directory(&kept) {
+            let Some(name) = read_name(&kept) else {
+                continue;
+            };
+            let last = root.join(slugify(&name, MAX_SET_NAME));
+            if !last.exists() {
+                if fs::rename(&kept, &last).is_err() {
+                    continue;
+                }
+                is_recovered = true;
+            }
+        }
+        let _ = fs::remove_dir_all(&path);
+    }
+    is_recovered
 }
 
 pub fn remove_set(root: &Path, slug: &str) -> Result<()> {

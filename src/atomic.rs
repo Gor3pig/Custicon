@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 
 pub const TEMPORARY_SUFFIX: &str = ".tmp";
 
+const ABANDONED_AFTER: Duration = Duration::from_secs(60);
 const MAX_NAME_ATTEMPTS: u32 = 1000;
 const LOCK_RETRY_DELAY: Duration = Duration::from_millis(1);
 const NO_LOCKS_AVAILABLE: i32 = 37;
@@ -43,6 +44,28 @@ fn create_temporary(target: &Path, mode: u32) -> io::Result<(PathBuf, File)> {
         }
     }
     Err(ErrorKind::AlreadyExists.into())
+}
+
+pub fn is_abandoned(path: &Path) -> bool {
+    fs::symlink_metadata(path)
+        .and_then(|info| info.modified())
+        .is_ok_and(|time| time.elapsed().is_ok_and(|age| age >= ABANDONED_AFTER))
+}
+
+pub fn replace_document(path: &Path, data: &[u8]) -> io::Result<()> {
+    let target = fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
+    let mode = match fs::metadata(&target) {
+        Ok(info) if !info.is_file() => return fs::write(&target, data),
+        Ok(info) => {
+            OpenOptions::new().write(true).open(&target)?;
+            Some(info.permissions().mode())
+        }
+        Err(_) => None,
+    };
+    match replace(&target, data, Durability::Flushed, mode) {
+        Err(error) if error.kind() == ErrorKind::PermissionDenied => fs::write(&target, data),
+        result => result,
+    }
 }
 
 pub fn write(target: &Path, data: &[u8], durability: Durability) -> io::Result<()> {

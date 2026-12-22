@@ -4,11 +4,12 @@ use std::fs::{self, Permissions};
 use std::os::unix::fs::{PermissionsExt, symlink};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::time::{Duration, SystemTime};
 
 use cairo::{Format, ImageSurface};
 use custicon::customsets::{
-    AddReport, MAX_FILES, MAX_SETS, add_icons, icon_names, import_set, list_sets, remove_icon,
-    remove_set,
+    AddReport, MAX_FILES, MAX_SETS, add_icons, icon_names, import_set, list_sets, recover,
+    remove_icon, remove_set,
 };
 use custicon::error::{CusticonError, Result};
 use custicon::iconsets::{IconSets, Language, Rank};
@@ -273,5 +274,44 @@ fn damaged_descriptions_fall_back_to_the_folder_name() -> TestResult {
         let icon_set = icons.get("mine-fine").ok_or("set")?;
         assert_eq!((icon_set.revision(), icon_set.all_names().len()), (1, 1));
     }
+    Ok(())
+}
+
+#[test]
+fn a_set_lost_during_its_replacement_comes_back() -> TestResult {
+    let folders = Folders::new("recover", &["one.svg", "two.svg"])?;
+    let sets = &folders.sets;
+    import_set(sets, &folders.source, "Mon jeu")?;
+    let healthy = list_sets(sets);
+    let interrupted = sets.join(".tmp-1-1");
+    let unfinished = sets.join(".tmp-1-2");
+    let unreadable = sets.join(".tmp-1-3");
+    let recent = sets.join(".tmp-1-4");
+    for folder in [&interrupted, &unfinished, &recent] {
+        fs::create_dir(folder)?;
+    }
+    fs::create_dir_all(unreadable.join("previous"))?;
+    fs::write(unfinished.join("one.svg"), svg(16))?;
+    fs::rename(sets.join("mon-jeu"), interrupted.join("previous"))?;
+    let old = SystemTime::now() - Duration::from_secs(120);
+    for folder in [&unfinished, &unreadable] {
+        fs::File::open(folder)?.set_modified(old)?;
+    }
+    assert!(!recover(sets));
+    assert!(list_sets(sets).is_empty() && interrupted.exists());
+    assert!(!unfinished.exists() && unreadable.exists());
+    fs::File::open(&interrupted)?.set_modified(old)?;
+    assert!(recover(sets));
+    assert_eq!(list_sets(sets), healthy);
+    assert!(!interrupted.exists() && recent.exists());
+    fs::create_dir_all(&interrupted)?;
+    import_set(sets, &folders.source, "Autre")?;
+    fs::rename(sets.join("autre"), interrupted.join("previous"))?;
+    fs::write(folders.source.join("three.svg"), svg(8))?;
+    import_set(sets, &folders.source, "Autre")?;
+    fs::File::open(&interrupted)?.set_modified(old)?;
+    assert!(!recover(sets));
+    assert_eq!(icon_names(sets, "autre")?.len(), 3);
+    assert!(!interrupted.exists());
     Ok(())
 }
