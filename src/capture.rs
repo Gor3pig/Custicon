@@ -25,10 +25,8 @@ use crate::ui::window::{MainWindow, Pictogram};
 
 type Outcome<T> = Result<T, Box<dyn Error>>;
 
-const SCREENS: [&str; 44] = [
+const SCREENS: [&str; 42] = [
     "removed",
-    "folder",
-    "styles",
     "letters",
     "file",
     "waiting",
@@ -71,9 +69,7 @@ const SCREENS: [&str; 44] = [
     "colorpicker",
     "colorpickerdark",
 ];
-const DIALOG_SCREENS: [&str; 23] = [
-    "folder",
-    "styles",
+const DIALOG_SCREENS: [&str; 21] = [
     "shortcuts",
     "narrowpicker",
     "removed",
@@ -360,8 +356,6 @@ fn show_later(screen: &str, main: &Rc<MainWindow>, demo: &Demo) {
             main.ask_removal();
         }
         "removed" => main.ask_removal(),
-        "folder" => main.layout.bar.menu_button.popup(),
-        "styles" => main.editor.styles_button.popup(),
         "letters" => {
             main.editor.write_letters();
             main.editor.text_row.set_text("ÉT");
