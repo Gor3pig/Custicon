@@ -250,6 +250,8 @@ impl Layout {
             add_buttons: [add_button(), add_button()],
             menu_buttons: [menu_button(), menu_button()],
         };
+        name_for_readers(&layout.search_entry, &gettext("Search Folders"));
+        name_for_readers(&layout.list, &gettext("Folders"));
         layout.assemble();
         layout
     }

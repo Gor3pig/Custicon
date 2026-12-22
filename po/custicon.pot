@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: custicon\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 15:10+0100\n"
+"POT-Creation-Date: 2026-12-22 15:58+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -24,7 +24,7 @@ msgid ""
 "are not changed."
 msgstr ""
 
-#: src/app.rs:65 src/ui/window/layout.rs:116 src/ui/window/layout.rs:430
+#: src/app.rs:65 src/ui/window/layout.rs:116 src/ui/window/layout.rs:432
 msgid "Quit"
 msgstr ""
 
@@ -227,7 +227,7 @@ msgstr ""
 msgid "After applying, press F5 in %s if the icon does not show up."
 msgstr ""
 
-#: src/ui/editor.rs:498
+#: src/ui/editor.rs:498 src/ui/picker.rs:301
 msgid "Pictogram"
 msgstr ""
 
@@ -247,7 +247,7 @@ msgstr ""
 msgid "“%s”"
 msgstr ""
 
-#: src/ui/editor.rs:840 src/ui/editor.rs:889 src/ui/picker.rs:677
+#: src/ui/editor.rs:840 src/ui/editor.rs:889 src/ui/picker.rs:682
 msgid "No pictogram chosen"
 msgstr ""
 
@@ -621,7 +621,7 @@ msgstr ""
 msgid "Add to Favorites"
 msgstr ""
 
-#: src/ui/picker.rs:206 src/ui/picker.rs:317
+#: src/ui/picker.rs:206 src/ui/picker.rs:320
 msgid "Choose a Pictogram"
 msgstr ""
 
@@ -634,20 +634,28 @@ msgid "Back"
 msgstr ""
 
 #: src/ui/picker.rs:299
+msgid "Search Pictograms"
+msgstr ""
+
+#: src/ui/picker.rs:300
+msgid "Sources"
+msgstr ""
+
+#: src/ui/picker.rs:302
 msgid "Category"
 msgstr ""
 
-#: src/ui/picker.rs:523
+#: src/ui/picker.rs:528
 msgid "All"
 msgstr ""
 
-#: src/ui/picker.rs:649
+#: src/ui/picker.rs:654
 msgid "%d pictogram found"
 msgid_plural "%d pictograms found"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/picker.rs:651 src/ui/sets.rs:327
+#: src/ui/picker.rs:656 src/ui/sets.rs:328
 msgid "No pictogram found"
 msgstr ""
 
@@ -693,7 +701,7 @@ msgstr ""
 msgid "Custom Icon Sets"
 msgstr ""
 
-#: src/ui/sets.rs:157 src/ui/sets.rs:571
+#: src/ui/sets.rs:157 src/ui/sets.rs:572
 msgid "Add a Set from a Folder…"
 msgstr ""
 
@@ -713,109 +721,109 @@ msgstr ""
 msgid "No custom set yet"
 msgstr ""
 
-#: src/ui/sets.rs:245
+#: src/ui/sets.rs:245 src/ui/sets.rs:248
 msgid "Search in this set"
 msgstr ""
 
-#: src/ui/sets.rs:249
+#: src/ui/sets.rs:250
 msgid "Add Icons…"
 msgstr ""
 
-#: src/ui/sets.rs:261
+#: src/ui/sets.rs:262
 msgid "Remove Set"
 msgstr ""
 
-#: src/ui/sets.rs:309
+#: src/ui/sets.rs:310
 msgid "Could Not Read the Set"
 msgstr ""
 
-#: src/ui/sets.rs:332
+#: src/ui/sets.rs:333
 msgid "Search to see the other icons"
 msgstr ""
 
-#: src/ui/sets.rs:354 src/ui/sets.rs:359 src/ui/sets.rs:381 src/ui/sets.rs:415
+#: src/ui/sets.rs:355 src/ui/sets.rs:360 src/ui/sets.rs:382 src/ui/sets.rs:416
 #: src/ui/window/folders.rs:425
 msgid "Remove"
 msgstr ""
 
-#: src/ui/sets.rs:374
+#: src/ui/sets.rs:375
 msgid ""
 "“%s” is removed from the set. The folders already customized with it keep "
 "their icon."
 msgstr ""
 
-#: src/ui/sets.rs:379
+#: src/ui/sets.rs:380
 msgid "Remove This Icon?"
 msgstr ""
 
-#: src/ui/sets.rs:397 src/ui/window/folders.rs:469
+#: src/ui/sets.rs:398 src/ui/window/folders.rs:469
 msgid "Could Not Remove the Icon"
 msgstr ""
 
-#: src/ui/sets.rs:408
+#: src/ui/sets.rs:409
 msgid ""
 "“%s” is removed. The folders already customized with its pictograms keep "
 "their icons."
 msgstr ""
 
-#: src/ui/sets.rs:413
+#: src/ui/sets.rs:414
 msgid "Remove This Set?"
 msgstr ""
 
-#: src/ui/sets.rs:432
+#: src/ui/sets.rs:433
 msgid "Could Not Remove the Set"
 msgstr ""
 
-#: src/ui/sets.rs:442
+#: src/ui/sets.rs:443
 msgid "SVG files"
 msgstr ""
 
-#: src/ui/sets.rs:448
+#: src/ui/sets.rs:449
 msgid "Choose SVG Files"
 msgstr ""
 
-#: src/ui/sets.rs:473
+#: src/ui/sets.rs:474
 msgid "Choose a Folder of SVG Files"
 msgstr ""
 
-#: src/ui/sets.rs:489 src/ui/window/folders.rs:71
+#: src/ui/sets.rs:490 src/ui/window/folders.rs:71
 msgid "Folder Not Accessible"
 msgstr ""
 
-#: src/ui/sets.rs:491
+#: src/ui/sets.rs:492
 msgid "Custicon cannot read this folder. Choose a folder on this computer."
 msgstr ""
 
-#: src/ui/sets.rs:508
+#: src/ui/sets.rs:509
 msgid "Name the Set"
 msgstr ""
 
-#: src/ui/sets.rs:510
+#: src/ui/sets.rs:511
 msgid ""
 "The icons are copied as they are. Make sure you are allowed to use them."
 msgstr ""
 
-#: src/ui/sets.rs:512
+#: src/ui/sets.rs:513
 msgid "Add"
 msgstr ""
 
-#: src/ui/sets.rs:535
+#: src/ui/sets.rs:536
 msgid "Icons Added to “%s”"
 msgstr ""
 
-#: src/ui/sets.rs:541
+#: src/ui/sets.rs:542
 msgid "Could Not Add the Icons"
 msgstr ""
 
-#: src/ui/sets.rs:553
+#: src/ui/sets.rs:554
 msgid "“%s” Is Ready"
 msgstr ""
 
-#: src/ui/sets.rs:558
+#: src/ui/sets.rs:559
 msgid "Could Not Add the Set"
 msgstr ""
 
-#: src/ui/sets.rs:569
+#: src/ui/sets.rs:570
 msgid "Adding…"
 msgstr ""
 
@@ -828,7 +836,7 @@ msgid "Reset to Defaults"
 msgstr ""
 
 #: src/ui/window/folderbar.rs:147 src/ui/window/folders.rs:214
-#: src/ui/window/layout.rs:344
+#: src/ui/window/layout.rs:346
 msgid "%d folder"
 msgid_plural "%d folders"
 msgstr[0] ""
@@ -1014,7 +1022,7 @@ msgstr ""
 msgid "About %s"
 msgstr ""
 
-#: src/ui/window/layout.rs:100 src/ui/window/layout.rs:428
+#: src/ui/window/layout.rs:100 src/ui/window/layout.rs:430
 msgid "Regenerate All Icons"
 msgstr ""
 
@@ -1046,7 +1054,7 @@ msgstr ""
 msgid "Keyboard Shortcuts"
 msgstr ""
 
-#: src/ui/window/layout.rs:114 src/ui/window/layout.rs:429
+#: src/ui/window/layout.rs:114 src/ui/window/layout.rs:431
 msgid "Help"
 msgstr ""
 
@@ -1102,61 +1110,66 @@ msgstr ""
 msgid "Search Folders (Ctrl+F)"
 msgstr ""
 
-#: src/ui/window/layout.rs:248 src/ui/window/layout.rs:427
+#: src/ui/window/layout.rs:248 src/ui/window/layout.rs:253
+#: src/ui/window/layout.rs:429
 msgid "Search Folders"
 msgstr ""
 
-#: src/ui/window/layout.rs:310
+#: src/ui/window/layout.rs:254
+msgid "Folders"
+msgstr ""
+
+#: src/ui/window/layout.rs:312
 msgid "No folder matches your search"
 msgstr ""
 
-#: src/ui/window/layout.rs:315
+#: src/ui/window/layout.rs:317
 msgid "Customized Folders"
 msgstr ""
 
-#: src/ui/window/layout.rs:346
+#: src/ui/window/layout.rs:348
 msgid "Set Up %d Folder"
 msgid_plural "Set Up %d Folders"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/window/layout.rs:353
+#: src/ui/window/layout.rs:355
 msgid "Regeneration: %(done)d of %(total)d"
 msgstr ""
 
-#: src/ui/window/layout.rs:426
+#: src/ui/window/layout.rs:428
 msgid "Choose a folder to customize"
 msgstr ""
 
-#: src/ui/window/layout.rs:445
+#: src/ui/window/layout.rs:447
 msgid ""
 "%s cannot show custom folder icons, so the icons made with Custicon will not "
 "appear in it."
 msgstr ""
 
-#: src/ui/window/layout.rs:511
+#: src/ui/window/layout.rs:513
 msgid "Custicon cannot see your home folder"
 msgstr ""
 
-#: src/ui/window/layout.rs:512
+#: src/ui/window/layout.rs:514
 msgid "How to Fix"
 msgstr ""
 
-#: src/ui/window/layout.rs:515
+#: src/ui/window/layout.rs:517
 msgid "%d folder to check"
 msgid_plural "%d folders to check"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/window/layout.rs:516
+#: src/ui/window/layout.rs:518
 msgid "Repair…"
 msgstr ""
 
-#: src/ui/window/layout.rs:519
+#: src/ui/window/layout.rs:521
 msgid "Some icons no longer match your icon theme or accent color"
 msgstr ""
 
-#: src/ui/window/layout.rs:520
+#: src/ui/window/layout.rs:522
 msgid "Regenerate"
 msgstr ""
 
@@ -1569,36 +1582,36 @@ msgid "Dolphin"
 msgstr ""
 
 #: data/io.github.gor3pig.Custicon.metainfo.xml.in:116
-msgid ""
-"Custicon is entirely rewritten in Rust: same look, same features, faster and "
-"more reliable."
+msgid "Custicon has a new window: the same features, easier to find."
 msgstr ""
 
 #: data/io.github.gor3pig.Custicon.metainfo.xml.in:118
 msgid ""
-"The window opens about twice as fast, icons are regenerated about twice as "
-"fast, and the application uses a third less memory"
+"Apply, Cancel and the menu of the folder stay together at the top, and the "
+"settings are grouped by subject"
 msgstr ""
 
 #: data/io.github.gor3pig.Custicon.metainfo.xml.in:119
-msgid "Your folders, styles, favorites and icon sets are kept as they are"
+msgid ""
+"Settings that are not applied are kept for each folder while the window is "
+"open, and closing the window asks before losing them"
 msgstr ""
 
 #: data/io.github.gor3pig.Custicon.metainfo.xml.in:120
 msgid ""
-"Your settings and your icons stay safe after a sudden stop, a full disk, or "
-"two copies of the application at the same time"
+"Removing an icon is immediate, and its message offers Undo until you close it"
 msgstr ""
 
 #: data/io.github.gor3pig.Custicon.metainfo.xml.in:121
 msgid ""
-"The original icon of a folder is given back even after an interrupted change"
+"The sources of the pictogram chooser are listed on the side, and each of "
+"your icon sets has its own page"
 msgstr ""
 
 #: data/io.github.gor3pig.Custicon.metainfo.xml.in:122
 msgid ""
-"Damaged or hostile SVG files are refused without slowing down or stopping "
-"the application"
+"The progress of a regeneration is shown in the window, and a new window "
+"lists the keyboard shortcuts"
 msgstr ""
 
 #: data/io.github.gor3pig.Custicon.metainfo.xml.in:128

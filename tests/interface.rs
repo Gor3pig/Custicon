@@ -1390,6 +1390,14 @@ fn every_control_is_reached_with_the_keyboard(app: &adw::Application) -> TestRes
     let picker = main.picker.borrow().upgrade().ok_or("no picker")?;
     picker.pick("heart-symbolic");
     stage.settle();
+    let label = gtk::AccessibleProperty::Label;
+    for named in [
+        picker.search.upcast_ref::<gtk::Widget>(),
+        main.layout.search_entry.upcast_ref(),
+        main.layout.list.upcast_ref(),
+    ] {
+        assert!(gtk::test_accessible_has_property(named, label), "{named:?}");
+    }
     let missing = unreachable(main.window.upcast_ref(), picker.dialog.upcast_ref());
     assert!(missing.is_empty(), "{missing:#?}");
     Ok(())

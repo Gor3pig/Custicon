@@ -245,6 +245,7 @@ impl SetsDialog {
             .placeholder_text(gettext("Search in this set"))
             .hexpand(true)
             .build();
+        name_for_readers(&search, &gettext("Search in this set"));
         let add = with_classes(
             gtk::Button::builder().label(gettext("Add Icons…")).build(),
             &["suggested-action"],

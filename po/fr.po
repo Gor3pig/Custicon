@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: custicon\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 15:10+0100\n"
+"POT-Creation-Date: 2026-12-22 15:58+0100\n"
 "Last-Translator: \n"
 "Language-Team: French\n"
 "Language: fr\n"
@@ -19,7 +19,7 @@ msgstr ""
 "Une erreur inattendue a empêché l’ouverture de la fenêtre. Vos dossiers et "
 "vos icônes ne sont pas modifiés."
 
-#: src/app.rs:65 src/ui/window/layout.rs:116 src/ui/window/layout.rs:430
+#: src/app.rs:65 src/ui/window/layout.rs:116 src/ui/window/layout.rs:432
 msgid "Quit"
 msgstr "Quitter"
 
@@ -230,7 +230,7 @@ msgstr "Retirer le pictogramme central"
 msgid "After applying, press F5 in %s if the icon does not show up."
 msgstr "Après l’application, appuyez sur F5 dans %s si l’icône n’apparaît pas."
 
-#: src/ui/editor.rs:498
+#: src/ui/editor.rs:498 src/ui/picker.rs:301
 msgid "Pictogram"
 msgstr "Pictogramme"
 
@@ -250,7 +250,7 @@ msgstr "Supprimer le style"
 msgid "“%s”"
 msgstr "« %s »"
 
-#: src/ui/editor.rs:840 src/ui/editor.rs:889 src/ui/picker.rs:677
+#: src/ui/editor.rs:840 src/ui/editor.rs:889 src/ui/picker.rs:682
 msgid "No pictogram chosen"
 msgstr "Aucun pictogramme choisi"
 
@@ -628,7 +628,7 @@ msgstr "Retirer des favoris"
 msgid "Add to Favorites"
 msgstr "Ajouter aux favoris"
 
-#: src/ui/picker.rs:206 src/ui/picker.rs:317
+#: src/ui/picker.rs:206 src/ui/picker.rs:320
 msgid "Choose a Pictogram"
 msgstr "Choisir un pictogramme"
 
@@ -642,20 +642,28 @@ msgid "Back"
 msgstr "Retour"
 
 #: src/ui/picker.rs:299
+msgid "Search Pictograms"
+msgstr "Rechercher des pictogrammes"
+
+#: src/ui/picker.rs:300
+msgid "Sources"
+msgstr "Sources"
+
+#: src/ui/picker.rs:302
 msgid "Category"
 msgstr "Catégorie"
 
-#: src/ui/picker.rs:523
+#: src/ui/picker.rs:528
 msgid "All"
 msgstr "Toutes"
 
-#: src/ui/picker.rs:649
+#: src/ui/picker.rs:654
 msgid "%d pictogram found"
 msgid_plural "%d pictograms found"
 msgstr[0] "%d pictogramme trouvé"
 msgstr[1] "%d pictogrammes trouvés"
 
-#: src/ui/picker.rs:651 src/ui/sets.rs:327
+#: src/ui/picker.rs:656 src/ui/sets.rs:328
 msgid "No pictogram found"
 msgstr "Aucun pictogramme trouvé"
 
@@ -703,7 +711,7 @@ msgstr ", %(ignored)d ignorée(s) (illisibles, trop grosses ou déjà présentes
 msgid "Custom Icon Sets"
 msgstr "Jeux d’icônes personnels"
 
-#: src/ui/sets.rs:157 src/ui/sets.rs:571
+#: src/ui/sets.rs:157 src/ui/sets.rs:572
 msgid "Add a Set from a Folder…"
 msgstr "Ajouter un jeu depuis un dossier…"
 
@@ -727,32 +735,32 @@ msgstr ""
 msgid "No custom set yet"
 msgstr "Aucun jeu personnel pour l’instant"
 
-#: src/ui/sets.rs:245
+#: src/ui/sets.rs:245 src/ui/sets.rs:248
 msgid "Search in this set"
 msgstr "Chercher dans ce jeu"
 
-#: src/ui/sets.rs:249
+#: src/ui/sets.rs:250
 msgid "Add Icons…"
 msgstr "Ajouter des icônes…"
 
-#: src/ui/sets.rs:261
+#: src/ui/sets.rs:262
 msgid "Remove Set"
 msgstr "Retirer le jeu"
 
-#: src/ui/sets.rs:309
+#: src/ui/sets.rs:310
 msgid "Could Not Read the Set"
 msgstr "Impossible de lire le jeu"
 
-#: src/ui/sets.rs:332
+#: src/ui/sets.rs:333
 msgid "Search to see the other icons"
 msgstr "Cherchez pour voir les autres icônes"
 
-#: src/ui/sets.rs:354 src/ui/sets.rs:359 src/ui/sets.rs:381 src/ui/sets.rs:415
+#: src/ui/sets.rs:355 src/ui/sets.rs:360 src/ui/sets.rs:382 src/ui/sets.rs:416
 #: src/ui/window/folders.rs:425
 msgid "Remove"
 msgstr "Retirer"
 
-#: src/ui/sets.rs:374
+#: src/ui/sets.rs:375
 msgid ""
 "“%s” is removed from the set. The folders already customized with it keep "
 "their icon."
@@ -760,15 +768,15 @@ msgstr ""
 "« %s » est retirée du jeu. Les dossiers déjà personnalisés avec elle gardent "
 "leur icône."
 
-#: src/ui/sets.rs:379
+#: src/ui/sets.rs:380
 msgid "Remove This Icon?"
 msgstr "Retirer cette icône ?"
 
-#: src/ui/sets.rs:397 src/ui/window/folders.rs:469
+#: src/ui/sets.rs:398 src/ui/window/folders.rs:469
 msgid "Could Not Remove the Icon"
 msgstr "Impossible de retirer l’icône"
 
-#: src/ui/sets.rs:408
+#: src/ui/sets.rs:409
 msgid ""
 "“%s” is removed. The folders already customized with its pictograms keep "
 "their icons."
@@ -776,68 +784,68 @@ msgstr ""
 "« %s » est retiré. Les dossiers déjà personnalisés avec ses pictogrammes "
 "gardent leurs icônes."
 
-#: src/ui/sets.rs:413
+#: src/ui/sets.rs:414
 msgid "Remove This Set?"
 msgstr "Retirer ce jeu ?"
 
-#: src/ui/sets.rs:432
+#: src/ui/sets.rs:433
 msgid "Could Not Remove the Set"
 msgstr "Impossible de retirer le jeu"
 
-#: src/ui/sets.rs:442
+#: src/ui/sets.rs:443
 msgid "SVG files"
 msgstr "Fichiers SVG"
 
-#: src/ui/sets.rs:448
+#: src/ui/sets.rs:449
 msgid "Choose SVG Files"
 msgstr "Choisir des fichiers SVG"
 
-#: src/ui/sets.rs:473
+#: src/ui/sets.rs:474
 msgid "Choose a Folder of SVG Files"
 msgstr "Choisir un dossier de fichiers SVG"
 
-#: src/ui/sets.rs:489 src/ui/window/folders.rs:71
+#: src/ui/sets.rs:490 src/ui/window/folders.rs:71
 msgid "Folder Not Accessible"
 msgstr "Dossier inaccessible"
 
-#: src/ui/sets.rs:491
+#: src/ui/sets.rs:492
 msgid "Custicon cannot read this folder. Choose a folder on this computer."
 msgstr ""
 "Custicon ne peut pas lire ce dossier. Choisissez un dossier de cet "
 "ordinateur."
 
-#: src/ui/sets.rs:508
+#: src/ui/sets.rs:509
 msgid "Name the Set"
 msgstr "Nommer le jeu"
 
-#: src/ui/sets.rs:510
+#: src/ui/sets.rs:511
 msgid ""
 "The icons are copied as they are. Make sure you are allowed to use them."
 msgstr ""
 "Les icônes sont copiées telles quelles. Vérifiez que vous avez le droit de "
 "les utiliser."
 
-#: src/ui/sets.rs:512
+#: src/ui/sets.rs:513
 msgid "Add"
 msgstr "Ajouter"
 
-#: src/ui/sets.rs:535
+#: src/ui/sets.rs:536
 msgid "Icons Added to “%s”"
 msgstr "Icônes ajoutées à « %s »"
 
-#: src/ui/sets.rs:541
+#: src/ui/sets.rs:542
 msgid "Could Not Add the Icons"
 msgstr "Impossible d’ajouter les icônes"
 
-#: src/ui/sets.rs:553
+#: src/ui/sets.rs:554
 msgid "“%s” Is Ready"
 msgstr "« %s » est prêt"
 
-#: src/ui/sets.rs:558
+#: src/ui/sets.rs:559
 msgid "Could Not Add the Set"
 msgstr "Impossible d’ajouter le jeu"
 
-#: src/ui/sets.rs:569
+#: src/ui/sets.rs:570
 msgid "Adding…"
 msgstr "Ajout en cours…"
 
@@ -850,7 +858,7 @@ msgid "Reset to Defaults"
 msgstr "Rétablir les valeurs par défaut"
 
 #: src/ui/window/folderbar.rs:147 src/ui/window/folders.rs:214
-#: src/ui/window/layout.rs:344
+#: src/ui/window/layout.rs:346
 msgid "%d folder"
 msgid_plural "%d folders"
 msgstr[0] "%d dossier"
@@ -1058,7 +1066,7 @@ msgstr "Impossible de retirer les icônes"
 msgid "About %s"
 msgstr "À propos de %s"
 
-#: src/ui/window/layout.rs:100 src/ui/window/layout.rs:428
+#: src/ui/window/layout.rs:100 src/ui/window/layout.rs:430
 msgid "Regenerate All Icons"
 msgstr "Régénérer toutes les icônes"
 
@@ -1090,7 +1098,7 @@ msgstr "Retirer toutes les icônes…"
 msgid "Keyboard Shortcuts"
 msgstr "Raccourcis clavier"
 
-#: src/ui/window/layout.rs:114 src/ui/window/layout.rs:429
+#: src/ui/window/layout.rs:114 src/ui/window/layout.rs:431
 msgid "Help"
 msgstr "Aide"
 
@@ -1155,33 +1163,38 @@ msgstr "Sélectionner plusieurs dossiers"
 msgid "Search Folders (Ctrl+F)"
 msgstr "Rechercher des dossiers (Ctrl+F)"
 
-#: src/ui/window/layout.rs:248 src/ui/window/layout.rs:427
+#: src/ui/window/layout.rs:248 src/ui/window/layout.rs:253
+#: src/ui/window/layout.rs:429
 msgid "Search Folders"
 msgstr "Rechercher des dossiers"
 
-#: src/ui/window/layout.rs:310
+#: src/ui/window/layout.rs:254
+msgid "Folders"
+msgstr "Dossiers"
+
+#: src/ui/window/layout.rs:312
 msgid "No folder matches your search"
 msgstr "Aucun dossier ne correspond à votre recherche"
 
-#: src/ui/window/layout.rs:315
+#: src/ui/window/layout.rs:317
 msgid "Customized Folders"
 msgstr "Dossiers personnalisés"
 
-#: src/ui/window/layout.rs:346
+#: src/ui/window/layout.rs:348
 msgid "Set Up %d Folder"
 msgid_plural "Set Up %d Folders"
 msgstr[0] "Régler %d dossier"
 msgstr[1] "Régler %d dossiers"
 
-#: src/ui/window/layout.rs:353
+#: src/ui/window/layout.rs:355
 msgid "Regeneration: %(done)d of %(total)d"
 msgstr "Régénération : %(done)d sur %(total)d"
 
-#: src/ui/window/layout.rs:426
+#: src/ui/window/layout.rs:428
 msgid "Choose a folder to customize"
 msgstr "Choisir un dossier à personnaliser"
 
-#: src/ui/window/layout.rs:445
+#: src/ui/window/layout.rs:447
 msgid ""
 "%s cannot show custom folder icons, so the icons made with Custicon will not "
 "appear in it."
@@ -1189,31 +1202,31 @@ msgstr ""
 "%s ne peut pas afficher d’icônes de dossier personnalisées : les icônes "
 "créées avec Custicon n’y apparaîtront pas."
 
-#: src/ui/window/layout.rs:511
+#: src/ui/window/layout.rs:513
 msgid "Custicon cannot see your home folder"
 msgstr "Custicon ne voit pas votre dossier personnel"
 
-#: src/ui/window/layout.rs:512
+#: src/ui/window/layout.rs:514
 msgid "How to Fix"
 msgstr "Comment faire"
 
-#: src/ui/window/layout.rs:515
+#: src/ui/window/layout.rs:517
 msgid "%d folder to check"
 msgid_plural "%d folders to check"
 msgstr[0] "%d dossier à vérifier"
 msgstr[1] "%d dossiers à vérifier"
 
-#: src/ui/window/layout.rs:516
+#: src/ui/window/layout.rs:518
 msgid "Repair…"
 msgstr "Réparer…"
 
-#: src/ui/window/layout.rs:519
+#: src/ui/window/layout.rs:521
 msgid "Some icons no longer match your icon theme or accent color"
 msgstr ""
 "Certaines icônes ne correspondent plus à votre thème d’icônes ou à votre "
 "couleur d’accent"
 
-#: src/ui/window/layout.rs:520
+#: src/ui/window/layout.rs:522
 msgid "Regenerate"
 msgstr "Régénérer"
 
@@ -1682,48 +1695,37 @@ msgid "Dolphin"
 msgstr "Dolphin"
 
 #: data/io.github.gor3pig.Custicon.metainfo.xml.in:116
-msgid ""
-"Custicon is entirely rewritten in Rust: same look, same features, faster and "
-"more reliable."
-msgstr ""
-"Custicon est entièrement réécrit en Rust : même apparence, mêmes fonctions, "
-"plus rapide et plus fiable."
+msgid "Custicon has a new window: the same features, easier to find."
+msgstr "Custicon a une nouvelle fenêtre : les mêmes fonctions, plus faciles à trouver."
 
 #: data/io.github.gor3pig.Custicon.metainfo.xml.in:118
 msgid ""
-"The window opens about twice as fast, icons are regenerated about twice as "
-"fast, and the application uses a third less memory"
-msgstr ""
-"La fenêtre s’ouvre environ deux fois plus vite, les icônes sont régénérées "
-"environ deux fois plus vite, et l’application utilise un tiers de mémoire en "
-"moins"
+"Apply, Cancel and the menu of the folder stay together at the top, and the "
+"settings are grouped by subject"
+msgstr "Appliquer, Annuler et le menu du dossier restent ensemble en haut, et les réglages sont groupés par sujet"
 
 #: data/io.github.gor3pig.Custicon.metainfo.xml.in:119
-msgid "Your folders, styles, favorites and icon sets are kept as they are"
-msgstr ""
-"Vos dossiers, styles, favoris et jeux d’icônes sont conservés tels quels"
+msgid ""
+"Settings that are not applied are kept for each folder while the window is "
+"open, and closing the window asks before losing them"
+msgstr "Les réglages non appliqués sont gardés pour chaque dossier tant que la fenêtre est ouverte, et la fermeture demande avant de les perdre"
 
 #: data/io.github.gor3pig.Custicon.metainfo.xml.in:120
 msgid ""
-"Your settings and your icons stay safe after a sudden stop, a full disk, or "
-"two copies of the application at the same time"
-msgstr ""
-"Vos réglages et vos icônes restent à l’abri après un arrêt brutal, un disque "
-"plein, ou deux exemplaires de l’application en même temps"
+"Removing an icon is immediate, and its message offers Undo until you close it"
+msgstr "Le retrait d’une icône est immédiat, et son message propose Annuler jusqu’à ce que vous le fermiez"
 
 #: data/io.github.gor3pig.Custicon.metainfo.xml.in:121
 msgid ""
-"The original icon of a folder is given back even after an interrupted change"
-msgstr ""
-"L’icône d’origine d’un dossier est rendue même après un changement interrompu"
+"The sources of the pictogram chooser are listed on the side, and each of "
+"your icon sets has its own page"
+msgstr "Les sources du sélecteur de pictogramme sont listées sur le côté, et chacun de vos jeux d’icônes a sa propre page"
 
 #: data/io.github.gor3pig.Custicon.metainfo.xml.in:122
 msgid ""
-"Damaged or hostile SVG files are refused without slowing down or stopping "
-"the application"
-msgstr ""
-"Les fichiers SVG abîmés ou malveillants sont refusés sans ralentir ni "
-"arrêter l’application"
+"The progress of a regeneration is shown in the window, and a new window "
+"lists the keyboard shortcuts"
+msgstr "L’avancement d’une régénération s’affiche dans la fenêtre, et une nouvelle fenêtre liste les raccourcis clavier"
 
 #: data/io.github.gor3pig.Custicon.metainfo.xml.in:128
 msgid "The custom color picker is easier to use."

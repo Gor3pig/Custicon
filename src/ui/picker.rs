@@ -296,6 +296,9 @@ impl Picker {
     fn build(&self, header: &adw::HeaderBar) {
         self.fill_collections();
         name_for_readers(&self.favorite_button, &gettext("Favorites"));
+        name_for_readers(&self.search, &gettext("Search Pictograms"));
+        name_for_readers(&self.list, &gettext("Sources"));
+        name_for_readers(&self.grid, &gettext("Pictogram"));
         name_for_readers(&self.category_row, &gettext("Category"));
         header.pack_start(&self.back);
         let row = horizontal(10);
@@ -478,7 +481,9 @@ impl Picker {
                 if let (Some(name), Some(image)) = (name, image) {
                     let name = name.string();
                     image.set_paintable(this.paintable(&name, CELL_SIZE).as_ref());
-                    image.set_tooltip_text(Some(&this.label_of(&name)));
+                    let label = this.label_of(&name);
+                    image.set_tooltip_text(Some(&label));
+                    item.set_accessible_label(&label);
                 }
             }
         ));
