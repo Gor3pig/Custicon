@@ -1,15 +1,21 @@
 #![deny(unsafe_code)]
 
+pub mod aboutinfo;
+pub mod app;
 pub mod atomic;
 pub mod backup;
+#[cfg(feature = "capture")]
+pub mod capture;
 pub mod color;
 pub mod compose;
+pub mod config;
 pub mod css;
 pub mod customsets;
 pub mod dotdirectory;
 pub mod environment;
 pub mod error;
 pub mod folders;
+pub mod i18n;
 pub mod iconsets;
 pub mod inifile;
 pub mod input;
@@ -30,6 +36,7 @@ pub mod suggestions;
 pub mod textglyph;
 pub mod textutil;
 pub mod themes;
+pub mod ui;
 pub mod uri;
 pub mod xmldecl;
 pub mod xmltree;

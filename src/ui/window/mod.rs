@@ -1,0 +1,618 @@
+mod folders;
+mod layout;
+mod library;
+mod maintenance;
+mod rows;
+
+use std::cell::{Cell, RefCell};
+use std::collections::HashMap;
+use std::fmt;
+use std::path::PathBuf;
+use std::rc::{Rc, Weak};
+use std::time::Duration;
+
+use adw::prelude::*;
+use gtk::glib::{self, clone};
+use gtk::{gdk, gio};
+
+use crate::environment::{Desktop, home_access};
+use crate::error::Result;
+use crate::i18n::{fill, gettext};
+use crate::iconsets::{IconSets, Language};
+use crate::preferences::WindowState;
+use crate::registry::Entry;
+use crate::reports::{RegenerationReport, Status};
+use crate::service::Service;
+use crate::suggestions::suggest;
+use crate::ui::appearance::apply_color_scheme;
+use crate::ui::dialogs::{alert, alert_error};
+use crate::ui::draft::Draft;
+use crate::ui::editor::{Editor, Event, SMALL_SIZES, Shown, Suggestion};
+use crate::ui::format::folder_name;
+use crate::ui::messages::{banner_action, describe_error, status_banner};
+use crate::ui::picker::{Picker, Request};
+use crate::ui::sets::SetsDialog;
+use crate::ui::symbolic::SymbolicSvg;
+use crate::ui::textures::{texture_from_bytes, texture_from_file};
+use crate::ui::windowstate::{initial_state, screen_size};
+use layout::Layout;
+use rows::{Row, Signature};
+
+const SUGGESTION_LIMIT: usize = 6;
+const PICKER_SUGGESTION_LIMIT: usize = 8;
+const SUGGESTION_ICON_SIZE: i32 = 22;
+const PREVIEW_DELAY: Duration = Duration::from_millis(50);
+const TOAST_SECONDS: u32 = 8;
+
+#[derive(Debug, Clone, PartialEq)]
+enum Viewed {
+    Pending(Box<Draft>),
+    Stored(Box<Entry>, Status),
+}
+
+type Step = fn(&Rc<MainWindow>);
+
+#[derive(Debug, Default)]
+struct Suggested {
+    sets: Option<Rc<IconSets>>,
+    names: HashMap<(String, usize), Vec<String>>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pictogram {
+    Center,
+    Badge,
+}
+
+pub struct MainWindow {
+    pub window: adw::ApplicationWindow,
+    pub layout: Layout,
+    pub editor: Rc<Editor>,
+    pub picker: RefCell<Weak<Picker>>,
+    pub sets: RefCell<Weak<SetsDialog>>,
+    service: Rc<Service>,
+    manager: String,
+    pending: RefCell<Option<Draft>>,
+    batch: RefCell<Option<Vec<PathBuf>>>,
+    choosing: Cell<bool>,
+    current: RefCell<Option<String>>,
+    viewed: RefCell<Option<Viewed>>,
+    reloading: Cell<bool>,
+    rows: RefCell<Vec<Row>>,
+    rows_shown: RefCell<Option<Signature>>,
+    row_textures: RefCell<HashMap<(String, u16), gdk::Texture>>,
+    plain_textures: RefCell<HashMap<(PathBuf, u16), gdk::Texture>>,
+    suggested: RefCell<Suggested>,
+    shown_error: RefCell<Option<String>>,
+    preview_source: RefCell<Option<glib::SourceId>>,
+    regeneration: RefCell<Option<(std::vec::IntoIter<Entry>, RegenerationReport)>>,
+    regeneration_source: RefCell<Option<glib::SourceId>>,
+}
+
+impl fmt::Debug for MainWindow {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("MainWindow")
+            .field("current", &self.current)
+            .field("pending", &self.pending)
+            .field("batch", &self.batch)
+            .field("choosing", &self.choosing)
+            .finish_non_exhaustive()
+    }
+}
+
+fn as_length(length: i64) -> i32 {
+    i32::try_from(length).unwrap_or(i32::MAX)
+}
+
+impl MainWindow {
+    pub fn new(
+        application: &adw::Application,
+        service: Rc<Service>,
+        desktop: &Desktop,
+    ) -> Rc<Self> {
+        let state = initial_state(service.window_state(), screen_size());
+        apply_color_scheme(service.color_scheme());
+        let manager = desktop
+            .file_manager_name()
+            .map_or_else(|| gettext("your file manager"), str::to_owned);
+        let sets = Rc::clone(&service);
+        let editor = Editor::new(&manager, Box::new(move || sets.icon_sets()));
+        let layout = Layout::new(&editor.root);
+        let window = adw::ApplicationWindow::builder()
+            .application(application)
+            .title(crate::config::APP_NAME)
+            .default_width(as_length(state.width))
+            .default_height(as_length(state.height))
+            .content(&layout.toasts)
+            .build();
+        let main = Rc::new(Self {
+            window,
+            layout,
+            editor,
+            picker: RefCell::default(),
+            sets: RefCell::default(),
+            service,
+            manager,
+            pending: RefCell::default(),
+            batch: RefCell::default(),
+            choosing: Cell::new(false),
+            current: RefCell::default(),
+            viewed: RefCell::default(),
+            reloading: Cell::new(false),
+            rows: RefCell::default(),
+            rows_shown: RefCell::default(),
+            row_textures: RefCell::default(),
+            plain_textures: RefCell::default(),
+            suggested: RefCell::default(),
+            shown_error: RefCell::default(),
+            preview_source: RefCell::default(),
+            regeneration: RefCell::default(),
+            regeneration_source: RefCell::default(),
+        });
+        main.connect(desktop);
+        if state.maximized {
+            main.window.maximize();
+        }
+        main.service.cleanup();
+        main.reload(None);
+        main
+    }
+
+    fn connect(self: &Rc<Self>, desktop: &Desktop) {
+        self.add_actions();
+        self.connect_banners(desktop);
+        self.connect_list();
+        self.layout.add_narrow_layout(&self.window);
+        self.editor.connect_event(clone!(
+            #[weak(rename_to = this)]
+            self,
+            move |event| this.on_event(event)
+        ));
+        let drop = gtk::DropTarget::new(gdk::FileList::static_type(), gdk::DragAction::COPY);
+        drop.connect_drop(clone!(
+            #[weak(rename_to = this)]
+            self,
+            #[upgrade_or]
+            false,
+            move |_, value, _, _| {
+                let Ok(files) = value.get::<gdk::FileList>() else {
+                    return false;
+                };
+                this.open_files(&files.files());
+                true
+            }
+        ));
+        self.window.add_controller(drop);
+        self.window.connect_close_request(clone!(
+            #[weak(rename_to = this)]
+            self,
+            #[upgrade_or]
+            glib::Propagation::Proceed,
+            move |_| {
+                this.on_close();
+                glib::Propagation::Proceed
+            }
+        ));
+        self.window.connect_is_active_notify(clone!(
+            #[weak(rename_to = this)]
+            self,
+            move |window| {
+                if window.is_active() {
+                    this.refresh_if_idle();
+                }
+            }
+        ));
+        if let Some(settings) = gtk::Settings::default() {
+            settings.connect_gtk_icon_theme_name_notify(clone!(
+                #[weak(rename_to = this)]
+                self,
+                move |_| this.on_theme_changed()
+            ));
+        }
+        adw::StyleManager::default().connect_accent_color_notify(clone!(
+            #[weak(rename_to = this)]
+            self,
+            move |_| this.on_theme_changed()
+        ));
+    }
+
+    fn on_event(self: &Rc<Self>, event: Event) {
+        match event {
+            Event::Changed(draft) => self.on_draft_changed(*draft),
+            Event::Apply => self.apply(),
+            Event::Remove => self.confirm_remove(),
+            Event::ChooseGlyph => self.choose_glyph(Pictogram::Center),
+            Event::ChooseBadgeGlyph => self.choose_glyph(Pictogram::Badge),
+            Event::BrowseGlyph => self.browse_glyph(),
+            Event::PickSuggestion(name) => self.set_glyph(Pictogram::Center, &name),
+            Event::BannerAction => self.on_banner_action(),
+            Event::PreviewResized => self.schedule_preview(),
+            Event::ApplyStyle(name) => self.apply_style(&name),
+            Event::DeleteStyle(name) => self.delete_style(&name),
+            Event::SaveStyle => self.save_style(),
+        }
+    }
+
+    fn try_or_alert<T>(&self, heading: &str, result: Result<T>) -> Option<T> {
+        match result {
+            Ok(value) => Some(value),
+            Err(error) => {
+                alert_error(&self.window, heading, &error);
+                None
+            }
+        }
+    }
+
+    pub fn toast(&self, title: &str) {
+        self.toast_with(title, None::<(&str, fn())>);
+    }
+
+    fn toast_with<F: Fn() + 'static>(&self, title: &str, button: Option<(&str, F)>) {
+        let toast = adw::Toast::builder()
+            .title(title)
+            .timeout(TOAST_SECONDS)
+            .use_markup(false)
+            .build();
+        if let Some((label, clicked)) = button {
+            toast.set_button_label(Some(label));
+            toast.connect_button_clicked(move |_| clicked());
+        }
+        self.layout.toasts.add_toast(toast);
+    }
+
+    pub fn toast_acknowledged(&self, title: &str) {
+        self.toast_with(title, Some((gettext("Got It").as_str(), || {})));
+    }
+
+    fn see_in_manager(&self) -> String {
+        fill(
+            &gettext("Press F5 in %s to see the changes."),
+            &[("%s", &self.manager)],
+        )
+    }
+
+    fn is_pending(&self, key: &str) -> bool {
+        let pending = self.pending.borrow();
+        pending
+            .as_ref()
+            .is_some_and(|draft| draft.folder.as_os_str() == key)
+    }
+
+    fn entry(&self, key: &str) -> Option<Entry> {
+        match self.service.store().get(key) {
+            Ok(entry) => entry,
+            Err(error) => {
+                self.report_registry_error(&error);
+                None
+            }
+        }
+    }
+
+    fn view_of(&self, key: &str) -> Option<Viewed> {
+        if self.is_pending(key) {
+            return self
+                .pending
+                .borrow()
+                .clone()
+                .map(Box::new)
+                .map(Viewed::Pending);
+        }
+        let entry = self.entry(key)?;
+        let status = self.service.status(&entry);
+        Some(Viewed::Stored(Box::new(entry), status))
+    }
+
+    fn show_key(self: &Rc<Self>, key: &str) {
+        self.batch.replace(None);
+        self.current.replace(Some(key.to_owned()));
+        let viewed = self.view_of(key);
+        self.viewed.replace(viewed.clone());
+        match viewed {
+            Some(Viewed::Pending(draft)) => self.load(*draft, false, Status::Ok),
+            Some(Viewed::Stored(entry, status)) => {
+                self.load(Draft::from_entry(&entry), true, status);
+            }
+            None => {}
+        }
+    }
+
+    fn load(self: &Rc<Self>, draft: Draft, existing: bool, status: Status) {
+        let is_lost = matches!(status, Status::FolderMissing | Status::IconChanged);
+        let remove_label = match (is_lost, existing) {
+            (true, _) => Some(gettext("Forget This Folder")),
+            (false, false) => Some(gettext("Cancel")),
+            (false, true) => None,
+        };
+        let name = folder_name(&draft.folder);
+        self.layout.content_page.set_title(&name);
+        self.editor.load(
+            draft,
+            &Shown {
+                existing,
+                status: Some(status),
+                banner: status_banner(status).as_deref(),
+                banner_action: banner_action(status).as_deref(),
+                remove_label: remove_label.as_deref(),
+            },
+        );
+        self.refresh_styles();
+        self.refresh_suggestions(&name);
+        self.schedule_preview();
+    }
+
+    fn suggestions_for(&self, name: &str, limit: usize) -> Vec<String> {
+        let sets = self.service.icon_sets();
+        let mut suggested = self.suggested.borrow_mut();
+        let is_current = suggested
+            .sets
+            .as_ref()
+            .is_some_and(|known| Rc::ptr_eq(known, &sets));
+        if !is_current {
+            suggested.sets = Some(Rc::clone(&sets));
+            suggested.names.clear();
+        }
+        let found = suggested.names.entry((name.to_owned(), limit));
+        found.or_insert_with(|| suggest(name, &sets, limit)).clone()
+    }
+
+    fn refresh_suggestions(&self, name: &str) {
+        let sets = self.service.icon_sets();
+        let language = Language::current();
+        let suggestion = |name: String| {
+            let icon_set = sets.for_name(&name)?;
+            let file = icon_set.file(&name).ok()?;
+            Some(Suggestion {
+                label: icon_set.label(&name, language),
+                paintable: SymbolicSvg::new(&file, SUGGESTION_ICON_SIZE).upcast(),
+                name,
+            })
+        };
+        let names = self.suggestions_for(name, SUGGESTION_LIMIT);
+        let suggestions: Vec<Suggestion> = names.into_iter().filter_map(suggestion).collect();
+        self.editor.set_suggestions(&suggestions);
+    }
+
+    fn on_draft_changed(self: &Rc<Self>, draft: Draft) {
+        {
+            let mut pending = self.pending.borrow_mut();
+            if let Some(pending) = pending.as_mut()
+                && pending.folder == draft.folder
+            {
+                *pending = draft;
+            }
+        }
+        self.schedule_preview();
+    }
+
+    fn cancel_preview(&self) {
+        if let Some(waiting) = self.preview_source.take() {
+            waiting.remove();
+        }
+    }
+
+    fn schedule_preview(self: &Rc<Self>) {
+        self.cancel_preview();
+        let source = glib::timeout_add_local_once(
+            PREVIEW_DELAY,
+            clone!(
+                #[weak(rename_to = this)]
+                self,
+                move || {
+                    this.preview_source.take();
+                    this.render_preview();
+                }
+            ),
+        );
+        self.preview_source.replace(Some(source));
+    }
+
+    fn scale(&self) -> u16 {
+        u16::try_from(self.window.scale_factor().max(1)).unwrap_or(1)
+    }
+
+    fn render_preview(&self) {
+        let Some(draft) = self.editor.draft() else {
+            return;
+        };
+        let theme = self.service.current_theme();
+        match self.preview_textures(&draft, &theme) {
+            Ok((big, small)) => {
+                let note = fill(
+                    &gettext("Live preview with the folder icon of the current theme (%s)."),
+                    &[("%s", &theme)],
+                );
+                self.editor.set_accent_color(&self.service.accent_color());
+                self.editor.set_preview(Some(&big), &small, &note);
+                self.editor.set_blocked(false);
+            }
+            Err(error) => {
+                let message = describe_error(&error);
+                let first = message.lines().next().unwrap_or_default();
+                self.editor.set_preview(None, &[], first);
+                self.editor.set_blocked(true);
+            }
+        }
+    }
+
+    fn preview_textures(
+        &self,
+        draft: &Draft,
+        theme: &str,
+    ) -> Result<(gdk::Texture, Vec<gdk::Texture>)> {
+        let settings = draft.to_settings();
+        let scale = self.scale();
+        let pixels = |size: i32| u16::try_from(size).unwrap_or(1).saturating_mul(scale);
+        let render_all = |render: &dyn Fn(u16) -> Result<gdk::Texture>| {
+            let small: Result<Vec<_>> = SMALL_SIZES
+                .into_iter()
+                .map(|size| render(pixels(size)))
+                .collect();
+            Ok((render(pixels(self.editor.preview_size()))?, small?))
+        };
+        if draft.is_ready() {
+            let built = self.service.build(&settings, Some(theme))?;
+            self.editor
+                .set_computed(Some(&built.color), built.folder_tint.as_deref());
+            return render_all(&|size| texture_from_bytes(built.svg.as_bytes(), size));
+        }
+        if let Some((svg, tint)) = self.service.folder_preview(&settings)? {
+            self.editor.set_computed(None, Some(&tint));
+            return render_all(&|size| texture_from_bytes(&svg, size));
+        }
+        let folder = self.service.folder_file(Some(theme))?;
+        self.editor.set_computed(None, None);
+        render_all(&|size| texture_from_file(&folder, size))
+    }
+
+    pub fn choose_glyph(self: &Rc<Self>, target: Pictogram) {
+        let Some(draft) = self.editor.draft() else {
+            return;
+        };
+        let theme = match self.service.icon_theme(None) {
+            Ok(theme) => theme,
+            Err(error) => {
+                let heading = gettext("An icon that is needed was not found in your icon theme.");
+                alert(&self.window, &heading, &error.to_string());
+                return;
+            }
+        };
+        let name = folder_name(&draft.folder);
+        let service = Rc::clone(&self.service);
+        let picker = Picker::new(Request {
+            theme,
+            sets: self.service.icon_sets(),
+            current: match target {
+                Pictogram::Center => draft.glyph_name,
+                Pictogram::Badge => draft.badge_glyph,
+            },
+            memory: self.service.picker_memory(),
+            suggestions: self.suggestions_for(&name, PICKER_SUGGESTION_LIMIT),
+            folder_name: name,
+            on_favorite: Box::new(move |name, favorite| service.set_favorite(name, favorite)),
+            on_chosen: Box::new(clone!(
+                #[weak(rename_to = this)]
+                self,
+                move |name: &str| this.set_glyph(target, name)
+            )),
+        });
+        picker.dialog.present(Some(&self.window));
+        self.picker.replace(Rc::downgrade(&picker));
+    }
+
+    fn set_glyph(self: &Rc<Self>, target: Pictogram, name: &str) {
+        let Some(mut draft) = self.editor.draft() else {
+            return;
+        };
+        self.service.remember_glyph(name);
+        match target {
+            Pictogram::Center => draft = draft.with_glyph_name(name),
+            Pictogram::Badge => {
+                draft.badge_glyph = Some(name.to_owned());
+                draft.badge_on = true;
+            }
+        }
+        self.editor.show(draft);
+    }
+
+    fn browse_glyph(self: &Rc<Self>) {
+        let images = gtk::FileFilter::new();
+        images.set_name(Some(&gettext("SVG and PNG images")));
+        images.add_mime_type("image/svg+xml");
+        images.add_mime_type("image/png");
+        let filters = gio::ListStore::new::<gtk::FileFilter>();
+        filters.append(&images);
+        let chooser = gtk::FileDialog::builder()
+            .title(gettext("Choose a Pictogram File"))
+            .filters(&filters)
+            .default_filter(&images)
+            .build();
+        chooser.open(
+            Some(&self.window),
+            gio::Cancellable::NONE,
+            clone!(
+                #[weak(rename_to = this)]
+                self,
+                move |result| {
+                    let path = result.ok().and_then(|file| file.path());
+                    let (Some(path), Some(draft)) = (path, this.editor.draft()) else {
+                        return;
+                    };
+                    match path.to_str() {
+                        Some(path) => this.editor.show(draft.with_glyph_file(path)),
+                        None => this.alert_bad_name(),
+                    }
+                }
+            ),
+        );
+    }
+
+    fn alert_bad_name(&self) {
+        alert(
+            &self.window,
+            &gettext("Name Not Supported"),
+            &gettext("This name is not valid UTF-8 text, so Custicon cannot use it."),
+        );
+    }
+
+    pub fn has_unsaved_changes(&self) -> bool {
+        if self.batch.borrow().is_some() {
+            return true;
+        }
+        let current = self.current.borrow().clone();
+        let (Some(draft), Some(key)) = (self.editor.draft(), current) else {
+            return false;
+        };
+        if self.is_pending(&key) {
+            return false;
+        }
+        self.entry(&key)
+            .is_none_or(|entry| Draft::from_entry(&entry) != draft)
+    }
+
+    pub fn refresh_if_idle(self: &Rc<Self>) {
+        if self.rows.borrow().is_empty() || self.has_unsaved_changes() {
+            return;
+        }
+        let viewed = self.viewed.borrow().clone();
+        self.reload_rows(None);
+        let Some(key) = self.current.borrow().clone() else {
+            return;
+        };
+        if viewed.is_none() || self.view_of(&key) != viewed {
+            self.show_key(&key);
+        }
+    }
+
+    fn on_theme_changed(self: &Rc<Self>) {
+        self.service.refresh_themes();
+        self.refresh_banners();
+        if !self.rows.borrow().is_empty() {
+            self.schedule_preview();
+        }
+    }
+
+    fn on_close(&self) {
+        self.cancel_preview();
+        if let Some(running) = self.regeneration_source.take() {
+            running.remove();
+            self.regeneration.replace(None);
+        }
+        if !self.window.is_fullscreen() {
+            let (width, height) = self.window.default_size();
+            self.service.remember_window(WindowState {
+                width: width.into(),
+                height: height.into(),
+                maximized: self.window.is_maximized(),
+            });
+        }
+    }
+
+    pub fn show_permission_help(&self) {
+        layout::permission_dialog().present(Some(&self.window));
+    }
+
+    fn sees_home(&self) -> bool {
+        home_access(self.service.backend())
+    }
+}

@@ -575,6 +575,16 @@ pub fn tinted_folder_svg(
     Ok(format!("{XML_HEADER}{}", serialize(&folder)).into_bytes())
 }
 
+pub fn colored_svg(data: &[u8], color: &str) -> Result<Vec<u8>> {
+    let mut root = parse_svg(data)?;
+    sanitize(&mut root);
+    recolor(&mut root, color);
+    if root.get_plain("fill").is_none() {
+        root.set_plain("fill", color.to_owned());
+    }
+    Ok(serialize(&root).into_bytes())
+}
+
 pub fn check_glyph(data: &[u8]) -> Result<()> {
     let source = GlyphSource::Bytes(data.to_vec());
     load_glyph(&source, &GlyphStyle::new("#ffffff"), &HashSet::new()).map(|_| ())

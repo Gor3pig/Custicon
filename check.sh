@@ -250,7 +250,7 @@ with_session_bus() {
 rust_checks() {
     [ -f Cargo.toml ] || return 0
     [ -d _local/caracterisation ] && export CUSTICON_REQUIRE_GOLDEN=1
-    cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked
+    cargo fmt --check && cargo clippy --all-targets --all-features --locked -- -D warnings && cargo test --locked
 }
 
 unit_tests() {
@@ -280,7 +280,7 @@ interface_tests() {
     if [ -f Cargo.toml ]; then
         XDG_RUNTIME_DIR="$runtime" GDK_BACKEND=broadway BROADWAY_DISPLAY="$display" \
             CUSTICON_REQUIRE_METADATA=1 CUSTICON_REQUIRE_DISPLAY=1 with_session_bus \
-            cargo test --locked --test themes --test service --test golden_service || status=1
+            cargo test --locked --test themes --test service --test golden_service --test interface || status=1
     fi
     kill "$server" 2>/dev/null
     return $status

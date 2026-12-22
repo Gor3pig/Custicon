@@ -12,6 +12,8 @@ pub const FLATPAK_COMMAND: &str =
     "flatpak override --user --filesystem=home io.github.gor3pig.Custicon";
 
 const FLATPAK_INFO: &str = "/.flatpak-info";
+const OWN_DATA_VARIABLE: &str = "CUSTICON_DATA_HOME";
+const DATA_VARIABLE: &str = "XDG_DATA_HOME";
 const HOST_DATA_VARIABLE: &str = "HOST_XDG_DATA_HOME";
 const DESKTOP_VARIABLE: &str = "XDG_CURRENT_DESKTOP";
 const APP_DATA_FOLDER: &str = ".var";
@@ -53,6 +55,20 @@ pub fn host_data_home() -> PathBuf {
         .map(PathBuf::from)
         .filter(|path| path.is_absolute())
         .unwrap_or_else(|| glib::home_dir().join(".local/share"))
+}
+
+pub fn data_home() -> PathBuf {
+    env::var_os(OWN_DATA_VARIABLE).map_or_else(glib::user_data_dir, PathBuf::from)
+}
+
+pub fn host_metadata_variables() -> Option<[(&'static str, PathBuf); 2]> {
+    if !in_sandbox() || env::var_os(OWN_DATA_VARIABLE).is_some() {
+        return None;
+    }
+    Some([
+        (OWN_DATA_VARIABLE, glib::user_data_dir()),
+        (DATA_VARIABLE, host_data_home()),
+    ])
 }
 
 fn known_file_manager(desktop_file: &str) -> Option<FileManager> {
