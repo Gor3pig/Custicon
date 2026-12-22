@@ -52,6 +52,35 @@ pub fn is_abandoned(path: &Path) -> bool {
         .is_ok_and(|time| time.elapsed().is_ok_and(|age| age >= ABANDONED_AFTER))
 }
 
+fn is_temporary_of(name: &str, target: &str) -> bool {
+    let middle = name
+        .strip_prefix(target)
+        .and_then(|rest| rest.strip_prefix('.'))
+        .and_then(|rest| rest.strip_suffix(TEMPORARY_SUFFIX));
+    let is_number = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+    middle
+        .and_then(|middle| middle.split_once('-'))
+        .is_some_and(|(process, number)| is_number(process) && is_number(number))
+}
+
+pub fn remove_abandoned_copies(target: &Path) {
+    let (Some(folder), Some(name)) = (target.parent(), target.file_name()) else {
+        return;
+    };
+    let Some(name) = name.to_str() else {
+        return;
+    };
+    for item in fs::read_dir(folder).into_iter().flatten().flatten() {
+        let is_copy = item
+            .file_name()
+            .to_str()
+            .is_some_and(|found| is_temporary_of(found, name));
+        if is_copy && is_abandoned(&item.path()) {
+            let _ = fs::remove_file(item.path());
+        }
+    }
+}
+
 pub fn replace_document(path: &Path, data: &[u8]) -> io::Result<()> {
     let target = fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
     let mode = match fs::metadata(&target) {

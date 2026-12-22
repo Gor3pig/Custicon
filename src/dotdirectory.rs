@@ -304,6 +304,7 @@ pub fn read_icon(folder: &Path) -> Result<Option<String>> {
 }
 
 pub fn write_icon(folder: &Path, uri: Option<&str>, created_by_us: bool) -> Result<Written> {
+    atomic::remove_abandoned_copies(&folder.join(FILE_NAME));
     write_icon_with(folder, uri, created_by_us, &mut read_text)
 }
 
