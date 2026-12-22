@@ -111,6 +111,14 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="2.1.1" date="2026-12-22">
+      <description>
+        <p>Custicon no longer looks busy after it has opened.</p>
+        <ul>
+          <li>The busy cursor stops and the icon appears in the dock as soon as the window opens, instead of fifteen seconds later</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.1.0" date="2026-12-22">
       <description>
         <p>Custicon has a new window: the same features, easier to find.</p>
