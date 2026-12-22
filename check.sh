@@ -277,6 +277,10 @@ interface_tests() {
         CUSTICON_REQUIRE_METADATA=1 CUSTICON_REQUIRE_DISPLAY=1 with_session_bus \
         python3 -W ignore -m unittest tests.test_ui_smoke tests.test_website tests.test_symbolic tests.test_windowstate
     local status=$?
+    if [ -f Cargo.toml ]; then
+        XDG_RUNTIME_DIR="$runtime" GDK_BACKEND=broadway BROADWAY_DISPLAY="$display" \
+            CUSTICON_REQUIRE_DISPLAY=1 with_session_bus cargo test --locked --test themes || status=1
+    fi
     kill "$server" 2>/dev/null
     return $status
 }
