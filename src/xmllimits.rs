@@ -5,6 +5,7 @@ use crate::layout::{MAX_ENTITY_BYTES, MAX_SVG_ATTRIBUTES, MAX_SVG_TAGS};
 
 const ENTITY: &str = "<!ENTITY";
 const MAX_NESTED_ENTITIES: usize = 12;
+const SKIPPED: [(&str, &str); 3] = [("!--", "-->"), ("![CDATA[", "]]>"), ("?", "?>")];
 
 #[derive(Debug, Clone, Copy, Default)]
 struct Size {
@@ -72,26 +73,37 @@ fn expanded_size(text: &str) -> Size {
     total(&known, text)
 }
 
+fn attribute_count(tag: &str) -> (usize, &str) {
+    let mut count = 0;
+    let mut rest = tag;
+    while let Some(position) = rest.find(['"', '\'', '>']) {
+        let (_, found) = rest.split_at(position);
+        let after = &found[1..];
+        let closing = if found.starts_with('"') { '"' } else { '\'' };
+        if found.starts_with('>') {
+            return (count, after);
+        }
+        let Some((_, following)) = after.split_once(closing) else {
+            return (count, "");
+        };
+        count += 1;
+        rest = following;
+    }
+    (count, "")
+}
+
 fn most_attributes(text: &str) -> usize {
     let mut most = 0;
-    let mut count = 0;
-    let mut quote = None;
-    let mut is_in_tag = false;
-    for byte in text.bytes() {
-        match (is_in_tag, quote) {
-            (true, Some(open)) if byte == open => {
-                quote = None;
-                count += 1;
-                most = most.max(count);
-            }
-            (true, None) if byte == b'"' || byte == b'\'' => quote = Some(byte),
-            (true, None) if byte == b'>' => is_in_tag = false,
-            (_, None) if byte == b'<' => {
-                is_in_tag = true;
-                count = 0;
-            }
-            _ => {}
+    let mut rest = text;
+    while let Some((_, tag)) = rest.split_once('<') {
+        let skipped = SKIPPED.iter().find(|(start, _)| tag.starts_with(start));
+        if let Some((_, end)) = skipped {
+            rest = tag.split_once(end).map_or("", |(_, after)| after);
+            continue;
         }
+        let (count, after) = attribute_count(tag);
+        most = most.max(count);
+        rest = after;
     }
     most
 }
