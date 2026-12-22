@@ -49,3 +49,15 @@ impl Drop for Scratch {
         let _ = std::fs::remove_dir_all(&self.0);
     }
 }
+
+pub fn decode_hex(text: &str) -> Result<Vec<u8>, Box<dyn Error>> {
+    (0..text.len())
+        .step_by(2)
+        .map(|start| {
+            Ok(u8::from_str_radix(
+                text.get(start..start + 2).ok_or("odd length")?,
+                16,
+            )?)
+        })
+        .collect()
+}

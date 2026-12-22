@@ -31,6 +31,10 @@ impl CusticonError {
         Self::Store(message.to_string())
     }
 
+    pub fn metadata(message: impl fmt::Display) -> Self {
+        Self::Metadata(message.to_string())
+    }
+
     pub fn kind(&self) -> &'static str {
         match self {
             Self::IconNotFound(_) => "IconNotFoundError",

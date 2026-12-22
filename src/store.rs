@@ -1,8 +1,6 @@
 use std::collections::HashSet;
-use std::fmt::Write as _;
 use std::fs;
 use std::io::{self, ErrorKind};
-use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -12,6 +10,7 @@ use crate::atomic::{self, Durability, FileLock, TEMPORARY_SUFFIX};
 use crate::error::{CusticonError, Result};
 use crate::input::os_error_text;
 use crate::registry::{self, DIGEST_LENGTH, Entries, Entry, is_digest};
+use crate::uri::file_uri;
 
 const REGISTRY_NAME: &str = "registry.json";
 const BACKUP_NAME: &str = "registry.json.bak";
@@ -70,18 +69,6 @@ fn read_existing(path: &Path) -> io::Result<Option<Vec<u8>>> {
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
     }
-}
-
-fn file_uri(path: &Path) -> String {
-    let mut uri = String::from("file://");
-    for byte in path.as_os_str().as_bytes() {
-        if byte.is_ascii_alphanumeric() || b"/_.-~".contains(byte) {
-            uri.push(char::from(*byte));
-        } else {
-            let _ = write!(uri, "%{byte:02X}");
-        }
-    }
-    uri
 }
 
 fn is_glyph_name(name: &str) -> bool {
@@ -181,7 +168,11 @@ impl Store {
     }
 
     pub(crate) fn write_file(&self, target: &Path, data: &[u8]) -> Result<()> {
-        atomic::write(target, data, Durability::Flushed).map_err(|error| {
+        let written = target
+            .parent()
+            .map_or(Ok(()), fs::create_dir_all)
+            .and_then(|()| atomic::write(target, data, Durability::Flushed));
+        written.map_err(|error| {
             let name = target.file_name().unwrap_or_default().to_string_lossy();
             CusticonError::store(format!("cannot write {name}: {}", os_error_text(&error)))
         })

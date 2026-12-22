@@ -10,7 +10,7 @@ use custicon::render::{
     auto_glyph_color, face_color, raster_from_bytes, raster_from_file, raster_from_svg,
 };
 use serde_json::Value;
-use support::{TestResult, golden_dir, sha256_hex};
+use support::{TestResult, decode_hex, golden_dir, sha256_hex};
 
 const DOCUMENT_SIZE: u16 = 48;
 const UTF8_ALIASES: [&str; 2] = ["encoding=\"utf8\"", "encoding=\"utf_8\""];
@@ -29,16 +29,6 @@ fn difference(expected: &Value, actual: Result<String, CusticonError>) -> Option
 
 fn picture(data: &[u8]) -> Result<String, CusticonError> {
     raster_from_bytes(data, DOCUMENT_SIZE).map(|raster| sha256_hex(raster.data()))
-}
-
-fn decode_hex(text: &str) -> Result<Vec<u8>, Box<dyn Error>> {
-    (0..text.len())
-        .step_by(2)
-        .map(|start| {
-            let pair = text.get(start..start + 2).ok_or("odd length")?;
-            Ok(u8::from_str_radix(pair, 16)?)
-        })
-        .collect()
 }
 
 #[test]

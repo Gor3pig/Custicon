@@ -1,6 +1,7 @@
 use std::ffi::OsString;
-use std::fs::{self, File, OpenOptions, TryLockError};
+use std::fs::{self, File, OpenOptions, Permissions, TryLockError};
 use std::io::{self, ErrorKind, Write};
+use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::thread;
@@ -11,6 +12,8 @@ pub const TEMPORARY_SUFFIX: &str = ".tmp";
 const MAX_NAME_ATTEMPTS: u32 = 1000;
 const LOCK_RETRY_DELAY: Duration = Duration::from_millis(1);
 const NO_LOCKS_AVAILABLE: i32 = 37;
+const DEFAULT_MODE: u32 = 0o666;
+const PRIVATE_MODE: u32 = 0o600;
 
 static COUNTER: AtomicU32 = AtomicU32::new(0);
 
@@ -20,7 +23,7 @@ pub enum Durability {
     Relaxed,
 }
 
-fn create_temporary(target: &Path) -> io::Result<(PathBuf, File)> {
+fn create_temporary(target: &Path, mode: u32) -> io::Result<(PathBuf, File)> {
     let name = target
         .file_name()
         .ok_or_else(|| io::Error::from(ErrorKind::InvalidInput))?;
@@ -32,7 +35,8 @@ fn create_temporary(target: &Path) -> io::Result<(PathBuf, File)> {
             std::process::id()
         ));
         let path = target.with_file_name(unique);
-        match OpenOptions::new().write(true).create_new(true).open(&path) {
+        let mut options = OpenOptions::new();
+        match options.write(true).create_new(true).mode(mode).open(&path) {
             Ok(file) => return Ok((path, file)),
             Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
             Err(error) => return Err(error),
@@ -42,12 +46,27 @@ fn create_temporary(target: &Path) -> io::Result<(PathBuf, File)> {
 }
 
 pub fn write(target: &Path, data: &[u8], durability: Durability) -> io::Result<()> {
-    if let Some(parent) = target.parent() {
-        fs::create_dir_all(parent)?;
-    }
-    let (temporary, mut file) = create_temporary(target)?;
+    replace(target, data, durability, None)
+}
+
+pub fn write_with_mode(target: &Path, data: &[u8], mode: u32) -> io::Result<()> {
+    replace(target, data, Durability::Flushed, Some(mode))
+}
+
+fn replace(
+    target: &Path,
+    data: &[u8],
+    durability: Durability,
+    mode: Option<u32>,
+) -> io::Result<()> {
+    let first_mode = mode.map_or(DEFAULT_MODE, |_| PRIVATE_MODE);
+    let (temporary, mut file) = create_temporary(target, first_mode)?;
     let result = file
         .write_all(data)
+        .and_then(|()| match mode {
+            Some(mode) => file.set_permissions(Permissions::from_mode(mode)),
+            None => Ok(()),
+        })
         .and_then(|()| match durability {
             Durability::Flushed => file.sync_all(),
             Durability::Relaxed => Ok(()),
