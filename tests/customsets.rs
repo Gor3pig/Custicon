@@ -79,7 +79,7 @@ fn a_folder_becomes_a_searchable_set() -> TestResult {
         ["ete-2", "heart-shape", "star"]
     );
     assert_eq!(folders.leftovers(), 0);
-    let mut sets = IconSets::new(Path::new("/nowhere"), Some(folders.sets.clone()));
+    let sets = IconSets::new(Path::new("/nowhere"), Some(folders.sets.clone()));
     let set = sets.for_name("mine-mes-icones:star").ok_or("set")?;
     assert!(set.is_user());
     assert_eq!(
@@ -94,8 +94,7 @@ fn a_folder_becomes_a_searchable_set() -> TestResult {
     assert_eq!(shown, "heart shape (Mes icônes)");
     remove_set(&folders.sets, "mes-icones")?;
     assert_eq!(sets.user_sets().len(), 1);
-    sets.refresh();
-    assert!(sets.user_sets().is_empty());
+    assert!(sets.refreshed().user_sets().is_empty());
     Ok(())
 }
 

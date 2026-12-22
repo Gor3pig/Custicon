@@ -47,6 +47,10 @@ harness = false
 name = "registry"
 harness = false
 
+[[bench]]
+name = "service"
+harness = false
+
 [lints.rust]
 unsafe_code = "deny"
 missing_debug_implementations = "warn"

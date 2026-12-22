@@ -1,3 +1,4 @@
+use std::cell::{RefCell, RefMut};
 use std::collections::HashSet;
 use std::fs;
 use std::io::{self, ErrorKind};
@@ -44,6 +45,7 @@ pub struct Store {
 #[derive(Debug)]
 pub struct Transaction<'a> {
     store: &'a Store,
+    loaded: RefCell<Option<Loaded>>,
     _lock: FileLock,
 }
 
@@ -71,7 +73,7 @@ fn read_existing(path: &Path) -> io::Result<Option<Vec<u8>>> {
     }
 }
 
-fn is_glyph_name(name: &str) -> bool {
+pub fn is_glyph_name(name: &str) -> bool {
     [".svg", ".png"]
         .iter()
         .any(|suffix| name.strip_suffix(suffix).is_some_and(is_digest))
@@ -163,6 +165,7 @@ impl Store {
             })?;
         Ok(Transaction {
             store: self,
+            loaded: RefCell::default(),
             _lock: lock,
         })
     }
@@ -210,6 +213,19 @@ impl Store {
 }
 
 impl Transaction<'_> {
+    fn loaded(&self) -> Result<RefMut<'_, Loaded>> {
+        let mut loaded = self.loaded.borrow_mut();
+        if loaded.is_none() {
+            *loaded = Some(self.store.load()?);
+        }
+        RefMut::filter_map(loaded, Option::as_mut)
+            .map_err(|_| CusticonError::store("the registry was not loaded"))
+    }
+
+    pub fn get(&self, folder: &str) -> Result<Option<Entry>> {
+        Ok(self.loaded()?.entries.get(folder).cloned())
+    }
+
     pub fn save_icon(&self, svg: &str) -> Result<String> {
         let digest = digest_of(svg.as_bytes())?;
         self.save_content(&self.store.icon_path(&digest), svg.as_bytes())?;
@@ -230,22 +246,28 @@ impl Transaction<'_> {
     }
 
     pub fn put(&self, entry: Entry) -> Result<()> {
-        let mut loaded = self.store.load()?;
-        loaded.entries.insert(entry.folder.clone(), entry);
-        self.save(&loaded)
+        let mut loaded = self.loaded()?;
+        let is_stored = loaded.entries.get(&entry.folder) == Some(&entry);
+        if is_stored && loaded.healthy.is_some() {
+            return Ok(());
+        }
+        let mut entries = loaded.entries.clone();
+        entries.insert(entry.folder.clone(), entry);
+        self.save(&mut loaded, entries)
     }
 
     pub fn remove(&self, folder: &str) -> Result<Option<Entry>> {
-        let mut loaded = self.store.load()?;
-        let removed = loaded.entries.remove(folder);
+        let mut loaded = self.loaded()?;
+        let mut entries = loaded.entries.clone();
+        let removed = entries.remove(folder);
         if removed.is_some() {
-            self.save(&loaded)?;
+            self.save(&mut loaded, entries)?;
         }
         Ok(removed)
     }
 
-    fn save(&self, loaded: &Loaded) -> Result<()> {
-        let data = registry::serialize(&loaded.entries)?;
+    fn save(&self, loaded: &mut Loaded, entries: Entries) -> Result<()> {
+        let data = registry::serialize(&entries)?;
         if let Some(healthy) = &loaded.healthy {
             let backup = self.store.root.join(BACKUP_NAME);
             atomic::write(&backup, healthy, Durability::Relaxed).map_err(|error| {
@@ -255,7 +277,10 @@ impl Transaction<'_> {
                 ))
             })?;
         }
-        self.store.write_file(&self.store.registry_path(), &data)
+        self.store.write_file(&self.store.registry_path(), &data)?;
+        loaded.entries = entries;
+        loaded.healthy = Some(data);
+        Ok(())
     }
 
     pub fn release_icon(&self, digest: &str) {
@@ -273,15 +298,15 @@ impl Transaction<'_> {
     }
 
     fn release(&self, path: &Path, uses: impl Fn(&Entry) -> bool) {
-        if let Ok(entries) = self.store.all()
-            && !entries.values().any(uses)
+        if let Ok(loaded) = self.loaded()
+            && !loaded.entries.values().any(uses)
         {
             let _ = fs::remove_file(path);
         }
     }
 
     pub fn prune(&self) -> Result<Vec<String>> {
-        let loaded = self.store.load()?;
+        let loaded = self.loaded()?;
         if loaded.healthy.is_none() {
             return Ok(Vec::new());
         }

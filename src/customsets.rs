@@ -4,6 +4,7 @@ use std::io::{self, ErrorKind, Read};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde_json::{Value, json};
 
@@ -29,6 +30,7 @@ const PRIVATE_MODE: u32 = 0o700;
 const MAX_ATTEMPTS: u32 = 1000;
 
 static COUNTER: AtomicU32 = AtomicU32::new(0);
+static CHANGES: Mutex<()> = Mutex::new(());
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SetInfo {
@@ -85,6 +87,10 @@ impl Drop for Staging {
 
 fn failure(action: &str) -> impl Fn(io::Error) -> CusticonError {
     move |error| CusticonError::icon_set(format!("cannot {action}: {}", os_error_text(&error)))
+}
+
+fn one_at_a_time() -> MutexGuard<'static, ()> {
+    CHANGES.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 fn unknown_set() -> CusticonError {
@@ -242,6 +248,7 @@ fn index_document(revision: i64) -> Vec<u8> {
 }
 
 pub fn add_icons(root: &Path, slug: &str, files: &[PathBuf]) -> Result<AddReport> {
+    let _guard = one_at_a_time();
     let directory = set_directory(root, slug)?;
     let existing: HashSet<String> = icon_names(root, slug)?.into_iter().collect();
     let mut report = AddReport::default();
@@ -288,6 +295,7 @@ pub fn add_icons(root: &Path, slug: &str, files: &[PathBuf]) -> Result<AddReport
 }
 
 pub fn remove_icon(root: &Path, slug: &str, icon: &str) -> Result<()> {
+    let _guard = one_at_a_time();
     let names = icon_names(root, slug)?;
     if !names.iter().any(|name| name == icon) {
         return Err(CusticonError::icon_set("unknown icon"));
@@ -302,6 +310,7 @@ pub fn remove_icon(root: &Path, slug: &str, icon: &str) -> Result<()> {
 }
 
 pub fn import_set(root: &Path, source: &Path, name: &str) -> Result<ImportReport> {
+    let _guard = one_at_a_time();
     let name = clean_name(name)?;
     let slug = slugify(&name, MAX_SET_NAME);
     if !source.is_dir() {
@@ -377,6 +386,7 @@ fn swap(root: &Path, last: &Path, staging: &Path) -> io::Result<()> {
 }
 
 pub fn remove_set(root: &Path, slug: &str) -> Result<()> {
+    let _guard = one_at_a_time();
     let directory = set_directory(root, slug)?;
     fs::remove_dir_all(directory).map_err(failure("remove the set"))
 }

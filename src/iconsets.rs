@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 
 use gio::glib;
 use serde_json::Value;
@@ -329,7 +329,7 @@ impl IconSet {
 
 #[derive(Debug, Clone)]
 pub struct IconSets {
-    built_in: [IconSet; 3],
+    built_in: Arc<[IconSet; 3]>,
     user_root: Option<PathBuf>,
     user: OnceLock<Vec<IconSet>>,
 }
@@ -340,18 +340,22 @@ impl IconSets {
             IconSet::new(key, prefix, root.join(key), titles, false)
         };
         Self {
-            built_in: [
+            built_in: Arc::new([
                 built_in(PHOSPHOR, "phosphor:", ["Phosphor", "Phosphor"]),
                 built_in(EMOJI, "emoji:", ["Emoji", "Émoji"]),
                 built_in(BRANDS, "brand:", ["Brand", "Marque"]),
-            ],
+            ]),
             user_root,
             user: OnceLock::new(),
         }
     }
 
-    pub fn refresh(&mut self) {
-        self.user = OnceLock::new();
+    pub fn refreshed(&self) -> Self {
+        Self {
+            built_in: Arc::clone(&self.built_in),
+            user_root: self.user_root.clone(),
+            user: OnceLock::new(),
+        }
     }
 
     pub fn user_sets(&self) -> &[IconSet] {

@@ -177,6 +177,20 @@ fn a_damaged_registry_is_recovered_from_its_backup() -> TestResult {
 }
 
 #[test]
+fn an_unchanged_entry_is_not_written_again_but_a_damaged_registry_is_repaired() -> TestResult {
+    let scratch = Scratch::new("unchanged")?;
+    let store = Store::new(scratch.path().join("data"));
+    two_folders(&store)?;
+    let before = fs::metadata(store.registry_path())?.modified()?;
+    store.begin()?.put(entry("/a", &digest(1)))?;
+    assert_eq!(fs::metadata(store.registry_path())?.modified()?, before);
+    fs::write(store.registry_path(), "damaged")?;
+    store.begin()?.put(entry("/a", &digest(1)))?;
+    assert!(fs::read_to_string(store.registry_path())?.contains("\"/a\""));
+    Ok(())
+}
+
+#[test]
 fn a_registry_that_cannot_be_read_is_reported_and_left_alone() -> TestResult {
     let scratch = Scratch::new("unreadable")?;
     let store = Store::new(scratch.path());

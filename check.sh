@@ -279,7 +279,8 @@ interface_tests() {
     local status=$?
     if [ -f Cargo.toml ]; then
         XDG_RUNTIME_DIR="$runtime" GDK_BACKEND=broadway BROADWAY_DISPLAY="$display" \
-            CUSTICON_REQUIRE_DISPLAY=1 with_session_bus cargo test --locked --test themes || status=1
+            CUSTICON_REQUIRE_METADATA=1 CUSTICON_REQUIRE_DISPLAY=1 with_session_bus \
+            cargo test --locked --test themes --test service --test golden_service || status=1
     fi
     kill "$server" 2>/dev/null
     return $status

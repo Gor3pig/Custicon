@@ -77,7 +77,7 @@ fn clean_names<'a>(values: impl IntoIterator<Item = &'a str>, limit: usize) -> V
         .collect()
 }
 
-fn stored_names(document: &Value, key: &str, limit: usize) -> Vec<String> {
+pub(crate) fn stored_names(document: &Value, key: &str, limit: usize) -> Vec<String> {
     let values = document.get(key).and_then(Value::as_array);
     clean_names(
         values.into_iter().flatten().filter_map(Value::as_str),

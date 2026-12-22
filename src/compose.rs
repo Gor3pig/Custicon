@@ -30,9 +30,9 @@ const FOLDER_TINT_FILTER_ID: &str = "custicon-folder-tint";
 const KDE_COLOR_SCHEME_ID: &str = "current-color-scheme";
 const PNG_HREF: &str = "data:image/png;base64,";
 
-const BADGE_CORNERS: [&str; 4] = ["tl", "tr", "bl", "br"];
-const BADGE_MIN_SIZE: f64 = 0.15;
-const BADGE_MAX_SIZE: f64 = 0.5;
+pub const BADGE_CORNERS: [&str; 4] = ["tl", "tr", "bl", "br"];
+pub const BADGE_MIN_SIZE: f64 = 0.15;
+pub const BADGE_MAX_SIZE: f64 = 0.5;
 pub const BADGE_DEFAULT_SIZE: f64 = 0.3;
 pub const BADGE_DEFAULT_COLOR: &str = "#e62d42";
 const BADGE_GLYPH_RATIO: f64 = 0.58;
@@ -665,7 +665,7 @@ fn check_badge(badge: &Badge) -> Result<()> {
     Ok(())
 }
 
-fn python_float_text(value: f64) -> String {
+pub(crate) fn python_float_text(value: f64) -> String {
     let text = format!("{value}");
     if text.contains('.') {
         text
