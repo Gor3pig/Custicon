@@ -188,6 +188,10 @@ if sorted(arguments) != sorted(EXPECTED):
 PY
 }
 
+rust_sources_match() {
+    python3 build-aux/update-cargo-sources.py --check
+}
+
 translatable_files_are_listed() {
     local missing=0 file
     while IFS= read -r file; do
@@ -292,6 +296,7 @@ step "Versions match" versions_match
 step "Desktop entry" validate_desktop_file
 step "AppStream metainfo" validate_metainfo
 step "Flatpak manifest" validate_manifest
+step "Rust sources of the package" rust_sources_match
 step "Store screenshots" validate_screenshots
 step "Flatpak repository files" flatpak_repository_files_match
 step "Translatable files are listed" translatable_files_are_listed

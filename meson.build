@@ -7,22 +7,34 @@ project(
 
 i18n = import('i18n')
 gnome = import('gnome')
-python = import('python').find_installation('python3')
+package_data = get_option('prefix') / get_option('datadir') / 'custicon'
 
-install_subdir(
-  'src' / 'custicon',
-  install_dir: python.get_install_dir(),
-  exclude_directories: ['__pycache__', 'ui' / '__pycache__'],
-  exclude_files: ['capture.py'],
-)
+foreach icon_set : ['brands', 'emoji', 'phosphor']
+  install_subdir(
+    'src' / 'custicon' / icon_set,
+    install_dir: package_data,
+  )
+endforeach
 
-configure_file(
-  input: 'src' / 'custicon.in',
+custom_target(
+  'custicon',
   output: 'custicon',
-  configuration: {'PYTHON': python.full_path()},
+  command: [
+    find_program('env'),
+    'CUSTICON_DATADIR=' + package_data,
+    find_program('sh'), '-eu', '-c',
+    '"$1" build --release --locked --manifest-path "$2" --target-dir "$3" && cp "$3/release/custicon" "$4"',
+    'cargo-build',
+    find_program('cargo'),
+    meson.project_source_root() / 'Cargo.toml',
+    meson.project_build_root() / 'cargo-target',
+    '@OUTPUT@',
+  ],
+  build_by_default: true,
+  build_always_stale: true,
+  console: true,
   install: true,
   install_dir: get_option('bindir'),
-  install_mode: 'rwxr-xr-x',
 )
 
 subdir('data')

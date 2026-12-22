@@ -3,6 +3,9 @@
   "runtime": "org.gnome.Platform",
   "runtime-version": "51",
   "sdk": "org.gnome.Sdk",
+  "sdk-extensions": [
+    "org.freedesktop.Sdk.Extension.rust-stable"
+  ],
   "command": "custicon",
   "separate-locales": false,
   "finish-args": [
@@ -23,12 +26,20 @@
     {
       "name": "custicon",
       "buildsystem": "meson",
+      "build-options": {
+        "append-path": "/usr/lib/sdk/rust-stable/bin",
+        "env": {
+          "CARGO_HOME": "/run/build/custicon/cargo",
+          "CARGO_NET_OFFLINE": "true"
+        }
+      },
       "sources": [
         {
           "type": "git",
           "path": "..",
           "branch": "main"
-        }
+        },
+        "cargo-sources.json"
       ]
     }
   ]
