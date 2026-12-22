@@ -161,7 +161,7 @@ Appuyez sur **Appliquer**, en haut à droite. Un message confirme l’opération
 
 Les réglages pas encore appliqués sont gardés tant que la fenêtre est ouverte, même si vous passez à un autre dossier : un point
 bleu marque le dossier dans la liste. **Annuler** rend au dossier ses réglages enregistrés, ou retire de la liste un dossier que
-vous venez d’ajouter.
+vous venez d’ajouter. Si des réglages sont encore en attente à la fermeture de la fenêtre, Custicon pose la question avant de les perdre.
 
 > [!IMPORTANT]
 > **La plupart des gestionnaires de fichiers n’actualisent pas leurs icônes tout seuls.** Appuyez sur **F5** dans la fenêtre de votre gestionnaire

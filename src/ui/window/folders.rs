@@ -5,13 +5,11 @@ use adw::prelude::*;
 use gtk::gio;
 use gtk::glib::{self, clone};
 
-use super::MainWindow;
-use crate::error::Result;
+use super::{MainWindow, Removal};
 use crate::i18n::{count_text, fill, gettext, ngettext};
-use crate::registry::Entry;
-use crate::reports::{Reset, ResetReport, Snapshot, Status};
+use crate::reports::{Reset, ResetReport, Status};
 use crate::settings::Settings;
-use crate::ui::dialogs::{Question, alert, alert_error};
+use crate::ui::dialogs::{Question, alert};
 use crate::ui::draft::Draft;
 use crate::ui::editor::Shown;
 use crate::ui::format::{folder_name, is_portal_path};
@@ -44,7 +42,7 @@ fn usable_folder(file: &gio::File) -> Option<PathBuf> {
 }
 
 impl MainWindow {
-    fn folder_text(&self, template: &str, folder: &str) -> String {
+    pub(super) fn folder_text(&self, template: &str, folder: &str) -> String {
         fill(
             template,
             &[("%(folder)s", folder), ("%(manager)s", &self.manager)],
@@ -153,21 +151,19 @@ impl MainWindow {
             }
             return;
         }
-        self.choosing_off();
+        self.close_dialogs();
         self.keep_batch();
+        self.choosing_off();
         self.batch.replace(Some(resolved.clone()));
-        self.current.replace(None);
         self.reload_rows(None);
-        self.reloading.set(true);
-        self.layout.list.unselect_all();
-        self.reloading.set(false);
         self.show_batch(resolved);
         self.editor.choose_button.grab_focus();
     }
 
     pub fn add_folder(self: &Rc<Self>, path: &Path) {
-        self.choosing_off();
+        self.close_dialogs();
         self.keep_batch();
+        self.choosing_off();
         let folder = self.service.folder_key(path);
         let Some(folder) = folder.ok().filter(|folder| folder.to_str().is_some()) else {
             self.alert_not_accessible();
@@ -236,8 +232,29 @@ impl MainWindow {
             entry.is_some_and(|entry| self.service.status(&entry) == Status::FolderMissing);
         match current {
             Some(key) if is_missing => self.choose_new_location(key),
-            _ => self.apply(),
+            Some(key) => self.apply_again(&key),
+            None => {}
         }
+    }
+
+    fn apply_again(self: &Rc<Self>, key: &str) {
+        let heading = gettext("Could Not Apply the Icon");
+        let Some(entry) = self.entry(key) else {
+            return;
+        };
+        let applied = Settings::from_stored(&entry.settings)
+            .and_then(|settings| self.service.apply(Path::new(key), &settings));
+        if self.try_or_alert(&heading, applied).is_some() {
+            self.toast_applied(key);
+            self.reload(Some(key));
+        }
+    }
+
+    fn toast_applied(&self, key: &str) {
+        self.toast(&self.folder_text(
+            &gettext("Icon applied to “%(folder)s”. Press F5 in %(manager)s to see it."),
+            &name_of(key),
+        ));
     }
 
     fn choose_new_location(self: &Rc<Self>, old: String) {
@@ -264,11 +281,12 @@ impl MainWindow {
         let heading = gettext("Could Not Find the Folder");
         let moved = self.service.relocate(old, folder);
         if let Some(entry) = self.try_or_alert(&heading, moved) {
-            let waiting = self.drafts.borrow_mut().remove(old);
-            if let Some(mut draft) = waiting {
-                draft.folder = PathBuf::from(&entry.folder);
-                self.drafts.borrow_mut().insert(entry.folder.clone(), draft);
-            }
+            self.forget_undo(std::slice::from_ref(&entry.folder));
+            let waiting = self.drafts.borrow_mut().remove(old).map(|draft| Draft {
+                folder: PathBuf::from(&entry.folder),
+                ..draft
+            });
+            self.keep_waiting(&entry.folder, waiting);
             self.toast(&self.folder_text(
                 &gettext(
                     "“%(folder)s” is back in the list. Press F5 in %(manager)s to see its icon.",
@@ -286,7 +304,7 @@ impl MainWindow {
         let settings = draft.to_settings();
         let batch = self.batch.borrow().clone();
         if let Some(folders) = batch {
-            self.apply_batch(&folders, &settings);
+            self.apply_batch(&folders, &draft);
             return;
         }
         let heading = gettext("Could Not Apply the Icon");
@@ -297,25 +315,32 @@ impl MainWindow {
         self.service.remember_appearance(&settings);
         self.drafts.borrow_mut().remove(&entry.folder);
         self.forget_undo(std::slice::from_ref(&entry.folder));
-        self.toast(&self.folder_text(
-            &gettext("Icon applied to “%(folder)s”. Press F5 in %(manager)s to see it."),
-            &name_of(&entry.folder),
-        ));
+        self.toast_applied(&entry.folder);
         self.reload(Some(&entry.folder));
     }
 
-    fn apply_batch(self: &Rc<Self>, folders: &[PathBuf], settings: &Settings) {
-        let report = self.service.apply_many(folders, settings);
+    fn apply_batch(self: &Rc<Self>, folders: &[PathBuf], draft: &Draft) {
+        let settings = draft.to_settings();
+        let report = self.service.apply_many(folders, &settings);
         let applied = report.applied.len();
         if applied > 0 {
-            self.service.remember_appearance(settings);
+            self.service.remember_appearance(&settings);
         }
         self.drop_drafts(&report.applied);
         self.forget_undo(&report.applied);
+        let failed = report.failed.as_slice();
+        for (folder, _) in failed {
+            let draft = Draft {
+                folder: PathBuf::from(folder),
+                ..draft.clone()
+            };
+            self.drafts.borrow_mut().insert(folder.clone(), draft);
+        }
         self.batch.replace(None);
         self.choosing_off();
-        self.reload(report.applied.first().map(String::as_str));
-        let failed = report.failed.as_slice();
+        let first_failed = failed.first().map(|(folder, _)| folder);
+        let shown = report.applied.first().or(first_failed);
+        self.reload(shown.map(String::as_str));
         if failed.is_empty() {
             self.toast(&folders_text(
                 "Icon applied to %(count)d folder. Press F5 in %(manager)s to see it.",
@@ -415,12 +440,32 @@ impl MainWindow {
         drafts.retain(|key, _| !folders.contains(key));
     }
 
-    fn snapshot(&self, key: &str) -> Option<Snapshot> {
-        self.service.snapshot(key).ok().flatten()
+    fn removal(&self, key: &str) -> Option<Removal> {
+        Some(Removal {
+            snapshot: self.service.snapshot(key).ok().flatten()?,
+            waiting: self.drafts.borrow().get(key).cloned(),
+        })
+    }
+
+    fn keep_waiting(&self, key: &str, waiting: Option<Draft>) {
+        let mut drafts = self.drafts.borrow_mut();
+        if drafts.get(key).is_some_and(Draft::is_ready) {
+            return;
+        }
+        match waiting {
+            Some(draft) => drafts.insert(key.to_owned(), draft),
+            None => drafts.remove(key),
+        };
+    }
+
+    fn back_to_list(&self) {
+        if self.layout.split.is_collapsed() {
+            self.layout.split.set_show_content(false);
+        }
     }
 
     fn remove(self: &Rc<Self>, key: &str, name: &str) {
-        let snapshot = self.snapshot(key);
+        let removal = self.removal(key);
         let heading = gettext("Could Not Remove the Icon");
         let removed = self.service.reset(Path::new(key));
         let Some(outcome) = self.try_or_alert(&heading, removed) else {
@@ -435,19 +480,22 @@ impl MainWindow {
             ))),
             Reset::FolderMissing => self.toast(&named(gettext("“%s” was forgotten."))),
             Reset::Restored => {
-                let title = self.folder_text(
-                    &gettext("Icon removed from “%(folder)s”. Press F5 in %(manager)s to see it."),
-                    name,
-                );
-                self.toast_undo(&title, snapshot.into_iter().collect());
+                self.toast_removed(&[key], removal.into_iter().collect());
             }
         }
         self.reload(None);
+        self.back_to_list();
+    }
+
+    fn toast_removed(self: &Rc<Self>, folders: &[&str], removals: Vec<Removal>) {
+        if removals.is_empty() {
+            self.toast(&self.removal_title(folders));
+        }
+        self.toast_undo(removals);
     }
 
     fn remove_many(self: &Rc<Self>, keys: &[String]) {
-        let mut snapshots: Vec<Snapshot> =
-            keys.iter().filter_map(|key| self.snapshot(key)).collect();
+        let mut removals: Vec<Removal> = keys.iter().filter_map(|key| self.removal(key)).collect();
         let folders: Vec<PathBuf> = keys.iter().map(PathBuf::from).collect();
         let report = self.service.reset_many(&folders);
         self.drop_drafts(&report.restored);
@@ -456,21 +504,20 @@ impl MainWindow {
         self.batch.replace(None);
         self.choosing_off();
         self.reload(None);
-        snapshots.retain(|snapshot| report.restored.contains(&snapshot.entry.folder));
+        self.back_to_list();
+        removals.retain(|removal| {
+            let mut restored = report.restored.iter();
+            restored.any(|folder| folder == removal.folder())
+        });
         let is_partial = !report.failed.as_slice().is_empty()
             || !report.kept.is_empty()
             || !report.missing.is_empty();
         if is_partial {
             self.alert_removed(&report);
         }
-        if !is_partial || !snapshots.is_empty() {
-            let title = folders_text(
-                "Icon removed from %(count)d folder. Press F5 in %(manager)s to see it.",
-                "Icons removed from %(count)d folders. Press F5 in %(manager)s to see it.",
-                report.restored.len(),
-                &self.manager,
-            );
-            self.toast_undo(&title, snapshots);
+        if !is_partial || !removals.is_empty() {
+            let restored: Vec<&str> = report.restored.iter().map(String::as_str).collect();
+            self.toast_removed(&restored, removals);
         }
     }
 
@@ -483,34 +530,29 @@ impl MainWindow {
         alert(&self.window, &gettext("Icons Removed"), &body);
     }
 
-    pub(super) fn undo_removals(self: &Rc<Self>, snapshots: &[Snapshot]) {
-        let restored: Vec<Result<Entry>> = snapshots
-            .iter()
-            .map(|snapshot| self.service.restore(snapshot))
-            .collect();
-        for entry in restored.iter().flatten() {
-            self.drafts.borrow_mut().remove(&entry.folder);
+    pub(super) fn undo_removals(self: &Rc<Self>, removals: Vec<Removal>) {
+        let mut folders: Vec<String> = Vec::new();
+        let mut failed: Vec<Removal> = Vec::new();
+        let mut failures: Vec<String> = Vec::new();
+        for removal in removals {
+            match self.service.restore(&removal.snapshot) {
+                Ok(entry) => {
+                    self.keep_waiting(&entry.folder, removal.waiting);
+                    folders.push(entry.folder);
+                }
+                Err(error) => {
+                    let error = describe_error(&error);
+                    failures.push(format!("{}: {error}", name_of(removal.folder())));
+                    failed.push(removal);
+                }
+            }
         }
-        let folders: Vec<&str> = restored
-            .iter()
-            .flatten()
-            .map(|entry| entry.folder.as_str())
-            .collect();
-        let heading = gettext("Could Not Restore the Icon");
-        if let [Err(error)] = restored.as_slice() {
-            alert_error(&self.window, &heading, error);
-            return;
+        if !folders.is_empty() {
+            self.reload(folders.first().map(String::as_str));
         }
-        self.reload(folders.first().copied());
-        let failures: Vec<String> = snapshots
-            .iter()
-            .zip(&restored)
-            .filter_map(|(snapshot, outcome)| {
-                let error = describe_error(outcome.as_ref().err()?);
-                Some(format!("{}: {error}", name_of(&snapshot.entry.folder)))
-            })
-            .collect();
         if !failures.is_empty() {
+            self.toast_undo(failed);
+            let heading = gettext("Could Not Restore the Icon");
             alert(&self.window, &heading, &failures.join("\n"));
             return;
         }
@@ -529,7 +571,8 @@ impl MainWindow {
     }
 
     pub(super) fn confirm_reset_all(self: &Rc<Self>) {
-        if !self.has_rows() {
+        let is_empty = self.service.store().all().is_ok_and(|all| all.is_empty());
+        if is_empty {
             self.toast(&gettext("There are no customized folders."));
             return;
         }
@@ -550,7 +593,9 @@ impl MainWindow {
                     let heading = gettext("Could Not Remove the Icons");
                     let removed = this.service.reset_all();
                     if let Some(report) = this.try_or_alert(&heading, removed) {
-                        this.drafts.borrow_mut().clear();
+                        this.drop_drafts(&report.restored);
+                        this.drop_drafts(&report.kept);
+                        this.drop_drafts(&report.missing);
                         this.reload(None);
                         this.alert_removed(&report);
                     }

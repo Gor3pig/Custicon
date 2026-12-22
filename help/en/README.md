@@ -160,6 +160,7 @@ Press **Apply**, at the top right. A message confirms the operation.
 
 Settings that are not applied yet are kept while the window is open, even if you go to another folder: a blue dot marks the
 folder in the list. **Cancel** gives the folder back its saved settings, or takes a folder you have just added out of the list.
+If settings are still waiting when you close the window, Custicon asks before losing them.
 
 > [!IMPORTANT]
 > **Most file managers do not refresh their icons by themselves.** Press **F5** in the window of your file manager

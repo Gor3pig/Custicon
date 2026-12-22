@@ -210,7 +210,11 @@ impl MainWindow {
         if let Some(running) = self.regeneration.borrow_mut().as_mut()
             && let Some(entry) = running.waiting.next()
         {
-            self.service.regenerate(&entry, &mut running.report);
+            match self.service.store().get(&entry.folder) {
+                Ok(Some(entry)) => self.service.regenerate(&entry, &mut running.report),
+                Ok(None) => {}
+                Err(error) => running.report.failed.record(entry.folder, error),
+            }
             let done = running.total - running.waiting.len();
             self.layout.show_progress(done, running.total);
             return glib::ControlFlow::Continue;
@@ -219,11 +223,7 @@ impl MainWindow {
         self.enable_regeneration(true);
         self.layout.progress.set_reveal_child(false);
         if let Some(finished) = self.regeneration.take() {
-            if self.batch.borrow().is_some() {
-                self.reload_rows(None);
-            } else {
-                self.reload(None);
-            }
+            self.reload(None);
             self.show_regeneration(&finished.report);
         }
         glib::ControlFlow::Break

@@ -6,9 +6,9 @@ mod maintenance;
 mod rows;
 
 use std::cell::{Cell, RefCell};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fmt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
 use std::time::Duration;
 
@@ -16,9 +16,10 @@ use adw::prelude::*;
 use gtk::glib::{self, clone};
 use gtk::{gdk, gio};
 
+use self::folders::{folders_text, name_of};
 use crate::environment::{Desktop, home_access};
 use crate::error::Result;
-use crate::i18n::{fill, gettext};
+use crate::i18n::{count_text, fill, gettext};
 use crate::iconsets::{IconSets, Language};
 use crate::preferences::WindowState;
 use crate::registry::Entry;
@@ -26,7 +27,7 @@ use crate::reports::{RegenerationReport, Snapshot, Status};
 use crate::service::Service;
 use crate::suggestions::suggest;
 use crate::ui::appearance::apply_color_scheme;
-use crate::ui::dialogs::{alert, alert_error};
+use crate::ui::dialogs::{Question, alert, alert_error};
 use crate::ui::draft::Draft;
 use crate::ui::editor::{Editor, Event, GLYPH_SIZE, Pictograms, SMALL_SIZES, Shown, Suggestion};
 use crate::ui::format::folder_name;
@@ -57,9 +58,21 @@ struct Regeneration {
     total: usize,
 }
 
+#[derive(Debug, Clone)]
+struct Removal {
+    snapshot: Snapshot,
+    waiting: Option<Draft>,
+}
+
+impl Removal {
+    fn folder(&self) -> &str {
+        &self.snapshot.entry.folder
+    }
+}
+
 struct Undo {
     toast: adw::Toast,
-    folders: Vec<String>,
+    removals: Rc<RefCell<Vec<Removal>>>,
 }
 
 type Step = fn(&Rc<MainWindow>);
@@ -87,6 +100,7 @@ pub struct MainWindow {
     drafts: RefCell<HashMap<String, Draft>>,
     alerts: RefCell<Alerts>,
     undo: RefCell<Vec<Undo>>,
+    is_closing: Cell<bool>,
     batch: RefCell<Option<Vec<PathBuf>>>,
     choosing: Cell<bool>,
     current: RefCell<Option<String>>,
@@ -175,6 +189,7 @@ impl MainWindow {
             drafts: RefCell::default(),
             alerts: RefCell::default(),
             undo: RefCell::default(),
+            is_closing: Cell::default(),
             batch: RefCell::default(),
             choosing: Cell::new(false),
             current: RefCell::default(),
@@ -230,6 +245,10 @@ impl MainWindow {
             #[upgrade_or]
             glib::Propagation::Proceed,
             move |_| {
+                if !this.is_closing.get() && this.waiting_changes() > 0 {
+                    this.confirm_close();
+                    return glib::Propagation::Stop;
+                }
                 this.on_close();
                 glib::Propagation::Proceed
             }
@@ -286,22 +305,36 @@ impl MainWindow {
         self.layout.toasts.add_toast(plain_toast(title));
     }
 
-    fn toast_undo(self: &Rc<Self>, title: &str, snapshots: Vec<Snapshot>) {
-        if snapshots.is_empty() {
-            self.toast(title);
+    fn removal_title(&self, folders: &[&str]) -> String {
+        if let [folder] = folders {
+            return self.folder_text(
+                &gettext("Icon removed from “%(folder)s”. Press F5 in %(manager)s to see it."),
+                &name_of(folder),
+            );
+        }
+        folders_text(
+            "Icon removed from %(count)d folder. Press F5 in %(manager)s to see it.",
+            "Icons removed from %(count)d folders. Press F5 in %(manager)s to see it.",
+            folders.len(),
+            &self.manager,
+        )
+    }
+
+    fn toast_undo(self: &Rc<Self>, removals: Vec<Removal>) {
+        if removals.is_empty() {
             return;
         }
-        let toast = plain_toast(title);
+        let folders: Vec<&str> = removals.iter().map(Removal::folder).collect();
+        let toast = plain_toast(&self.removal_title(&folders));
         toast.set_timeout(0);
         toast.set_button_label(Some(&gettext("Undo")));
-        let folders = snapshots
-            .iter()
-            .map(|snapshot| snapshot.entry.folder.clone())
-            .collect();
+        let removals = Rc::new(RefCell::new(removals));
         toast.connect_button_clicked(clone!(
             #[weak(rename_to = this)]
             self,
-            move |_| this.undo_removals(&snapshots)
+            #[strong]
+            removals,
+            move |_| this.undo_removals(removals.take())
         ));
         toast.connect_dismissed(clone!(
             #[weak(rename_to = this)]
@@ -310,7 +343,7 @@ impl MainWindow {
         ));
         self.undo.borrow_mut().push(Undo {
             toast: toast.clone(),
-            folders,
+            removals,
         });
         self.layout.toasts.add_toast(toast);
     }
@@ -320,12 +353,18 @@ impl MainWindow {
     }
 
     fn forget_undo(&self, folders: &[String]) {
-        let is_stale = |undo: &Undo| undo.folders.iter().any(|folder| folders.contains(folder));
-        let stale: Vec<adw::Toast> = {
-            let known = self.undo.borrow();
-            let stale = known.iter().filter(|undo| is_stale(undo));
-            stale.map(|undo| undo.toast.clone()).collect()
-        };
+        let mut stale: Vec<adw::Toast> = Vec::new();
+        for undo in self.undo.borrow().iter() {
+            let mut removals = undo.removals.borrow_mut();
+            let before = removals.len();
+            removals.retain(|removal| !folders.iter().any(|folder| folder == removal.folder()));
+            if removals.is_empty() {
+                stale.push(undo.toast.clone());
+            } else if removals.len() < before {
+                let left: Vec<&str> = removals.iter().map(Removal::folder).collect();
+                undo.toast.set_title(&self.removal_title(&left));
+            }
+        }
         for toast in stale {
             toast.dismiss();
         }
@@ -384,7 +423,7 @@ impl MainWindow {
             Some(Viewed::Stored(entry, status)) => {
                 self.load(waiting.unwrap_or_else(|| Draft::from_entry(&entry)), status);
             }
-            None => {}
+            None => self.load(Draft::new(key), Status::Ok),
         }
     }
 
@@ -550,7 +589,8 @@ impl MainWindow {
                 return;
             }
         };
-        let name = folder_name(&draft.folder);
+        let folder = draft.folder.clone();
+        let name = folder_name(&folder);
         let service = Rc::clone(&self.service);
         let picker = Picker::new(Request {
             theme,
@@ -566,11 +606,29 @@ impl MainWindow {
             on_chosen: Box::new(clone!(
                 #[weak(rename_to = this)]
                 self,
-                move |name: &str| this.set_glyph(target, name)
+                move |name: &str| {
+                    if this.is_editing(&folder) {
+                        this.set_glyph(target, name);
+                    }
+                }
             )),
         });
         picker.dialog.present(Some(&self.window));
         self.picker.replace(Rc::downgrade(&picker));
+    }
+
+    fn is_editing(&self, folder: &Path) -> bool {
+        let draft = self.editor.draft();
+        draft.is_some_and(|draft| draft.folder == folder)
+    }
+
+    pub(super) fn close_dialogs(&self) {
+        while let Some(dialog) = self.window.visible_dialog() {
+            dialog.force_close();
+            if self.window.visible_dialog().as_ref() == Some(&dialog) {
+                break;
+            }
+        }
     }
 
     fn set_glyph(self: &Rc<Self>, target: Pictogram, name: &str) {
@@ -589,6 +647,9 @@ impl MainWindow {
     }
 
     fn browse_glyph(self: &Rc<Self>) {
+        let Some(folder) = self.editor.draft().map(|draft| draft.folder) else {
+            return;
+        };
         let images = gtk::FileFilter::new();
         images.set_name(Some(&gettext("SVG and PNG images")));
         images.add_mime_type("image/svg+xml");
@@ -608,7 +669,9 @@ impl MainWindow {
                 self,
                 move |result| {
                     let path = result.ok().and_then(|file| file.path());
-                    let (Some(path), Some(draft)) = (path, this.editor.draft()) else {
+                    let draft = this.editor.draft();
+                    let draft = draft.filter(|draft| draft.folder == folder);
+                    let (Some(path), Some(draft)) = (path, draft) else {
                         return;
                     };
                     match path.to_str() {
@@ -657,6 +720,45 @@ impl MainWindow {
         if !self.rows.borrow().is_empty() {
             self.schedule_preview();
         }
+    }
+
+    pub fn waiting_changes(&self) -> usize {
+        let known = self.service.store().all().unwrap_or_default();
+        let drafts = self.drafts.borrow();
+        let mut waiting: HashSet<&str> = drafts
+            .iter()
+            .filter(|(key, draft)| draft.is_ready() || known.contains_key(*key))
+            .map(|(key, _)| key.as_str())
+            .collect();
+        let batch = self.batch.borrow();
+        let is_ready = self.editor.draft().is_some_and(|draft| draft.is_ready());
+        if let Some(folders) = batch.as_ref().filter(|_| is_ready) {
+            waiting.extend(folders.iter().filter_map(|folder| folder.to_str()));
+        }
+        waiting.len()
+    }
+
+    fn confirm_close(self: &Rc<Self>) {
+        let body = count_text(
+            "%d folder has changes that are not applied. They will be lost.",
+            "%d folders have changes that are not applied. They will be lost.",
+            self.waiting_changes(),
+        );
+        let question = Question {
+            heading: &gettext("Close Without Applying?"),
+            body: &body,
+            accept: &gettext("Close Without Applying"),
+            is_destructive: true,
+        };
+        let accepted = clone!(
+            #[weak(rename_to = this)]
+            self,
+            move || {
+                this.is_closing.set(true);
+                this.window.close();
+            }
+        );
+        question.ask(&self.window, accepted);
     }
 
     fn on_close(&self) {

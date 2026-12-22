@@ -1,10 +1,11 @@
 mod support;
 
 use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::fs;
 use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -35,6 +36,7 @@ type Failure = Box<dyn std::error::Error>;
 const USER_ICON: &str = "file:///home/someone/my-icon.png";
 const PLAIN: &str = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\"><path d=\"M0 0h16v16H0z\"/></svg>";
 const PATIENCE: Duration = Duration::from_secs(10);
+const NEEDS_FOCUS: &str = "every_control_is_reached_with_the_keyboard";
 const SCENARIO: &str = "CUSTICON_SCENARIO";
 
 struct Stage {
@@ -949,7 +951,7 @@ fn the_application_keeps_one_window(app: &adw::Application) -> TestResult {
     for (action, keys) in [("app.quit", "<Control>q"), ("app.help", "F1")] {
         assert_eq!(application.accels_for_action(action), [keys]);
     }
-    main.window.close();
+    application.activate_action("quit", None);
     stage.settle();
     assert!(opened.main_window().is_none());
 
@@ -1033,6 +1035,269 @@ fn unapplied_changes_wait(app: &adw::Application) -> TestResult {
     Ok(())
 }
 
+fn closing_asks_only_for_waiting_changes(app: &adw::Application) -> TestResult {
+    let stage = Stage::new(app, "closing", &["One", "Two"])?;
+    let main = &stage.main;
+    let is_open = || app.windows().contains(main.window.upcast_ref());
+    main.add_folder(&stage.folder("Three")?);
+    assert_eq!(main.waiting_changes(), 0);
+    main.editor
+        .show(stage.draft()?.with_glyph_name("heart-symbolic"));
+    assert_eq!(main.waiting_changes(), 1);
+    main.reload(Some(&stage.key("One")));
+    main.editor.size_slider.adjustment.set_value(80.0);
+    assert_eq!(main.waiting_changes(), 2);
+    main.window.close();
+    assert!(stage.sees_text("2 folders have changes that are not applied"));
+    stage.answer("Cancel")?;
+    assert!(main.window.visible_dialog().is_none());
+    assert!(is_open());
+    assert_eq!(stage.draft()?.size, 0.8);
+
+    stage.act("win.cancel", None)?;
+    main.reload(Some(&stage.key("Three")));
+    stage.act("win.cancel", None)?;
+    assert_eq!(main.waiting_changes(), 0);
+    main.add_folders(&[stage.folder("Four")?, stage.folder("Five")?]);
+    assert_eq!(main.waiting_changes(), 0);
+    main.editor
+        .show(stage.draft()?.with_glyph_name("heart-symbolic"));
+    assert_eq!(main.waiting_changes(), 2);
+    main.window.close();
+    stage.answer("Close Without Applying")?;
+    assert!(!is_open());
+    assert!(stage.entry("Four")?.is_none());
+    Ok(())
+}
+
+fn glyph_in(stage: &Stage, name: &str) -> Result<String, Failure> {
+    let entry = stage.entry(name)?.ok_or("no entry")?;
+    let glyph = entry
+        .settings
+        .get("glyph_name")
+        .and_then(|value| value.as_str());
+    Ok(glyph.unwrap_or_default().to_owned())
+}
+
+fn choose_heart(stage: &Stage) -> TestResult {
+    let draft = stage.draft()?.with_glyph_name("heart-symbolic");
+    stage.main.editor.show(draft);
+    Ok(())
+}
+
+fn checked(stage: &Stage, names: &[&str]) -> Vec<bool> {
+    let check = |name: &&str| stage.main.check_of(&stage.key(name));
+    let is_active = |check: Option<gtk::CheckButton>| check.is_some_and(|check| check.is_active());
+    names.iter().map(|name| is_active(check(name))).collect()
+}
+
+fn check(stage: &Stage, name: &str, is_on: bool) -> TestResult {
+    let check = stage.main.check_of(&stage.key(name));
+    check.ok_or("no check")?.set_active(is_on);
+    Ok(())
+}
+
+fn change_theme(stage: &Stage) -> TestResult {
+    let folder = stage.root.join("themes/Blue/scalable/places/folder.svg");
+    fs::write(folder, PLAIN.replace("h16v16", "h15v15"))?;
+    Ok(())
+}
+
+fn several_folders_survive_other_actions(app: &adw::Application) -> TestResult {
+    let stage = Stage::new(app, "survive", &["A", "B", "C"])?;
+    let main = &stage.main;
+    main.reload(Some(&stage.key("C")));
+    stage.act("win.remove", None)?;
+    let both = [stage.folder("N1")?, stage.folder("N2")?];
+    main.add_folders(&both);
+    choose_heart(&stage)?;
+    stage.click("Undo")?;
+    assert_eq!(main.waiting_changes(), 2);
+    assert!(main.layout.list.selected_row().is_none());
+    assert_eq!(main.layout.bar.title.title(), "2 folders");
+    change_theme(&stage)?;
+    stage.act("win.regenerate", None)?;
+    assert!(until(|| (!main.layout.progress.reveals_child()).then_some(())).is_some());
+    assert_eq!(main.waiting_changes(), 2);
+    let first = main.layout.list.row_at_index(0).ok_or("no row")?;
+    first.emit_activate();
+    stage.settle();
+    assert_eq!(main.layout.bar.title.title(), "A");
+    main.reload(Some(&stage.key("N1")));
+    assert_eq!(stage.draft()?.folder, stage.folder("N1")?);
+    assert_eq!(stage.draft()?.glyph_name.as_deref(), Some("heart-symbolic"));
+
+    main.add_folders(&both);
+    main.reload(None);
+    main.add_folder(&both[1]);
+    assert_eq!(
+        stage.draft()?.glyph_name.as_deref(),
+        Some("heart-symbolic"),
+        "an untouched batch replaces a choice"
+    );
+
+    main.add_folders(&both);
+    choose_heart(&stage)?;
+    stage.act("win.apply", None)?;
+    assert_eq!(main.waiting_changes(), 0);
+    main.add_folders(&[stage.folder("N3")?, stage.folder("N4")?]);
+    choose_heart(&stage)?;
+    fs::remove_dir(stage.key("N3"))?;
+    stage.act("win.apply", None)?;
+    stage.answer("Close")?;
+    assert_eq!(glyph_in(&stage, "N4")?, "heart-symbolic");
+    assert_eq!(main.waiting_changes(), 1);
+    assert_eq!(main.mark_of(&stage.key("N3")), Some(true));
+    Ok(())
+}
+
+fn the_checked_folders_stay_checked(app: &adw::Application) -> TestResult {
+    let names = ["A", "B", "C"];
+    let stage = Stage::new(app, "checked", &names)?;
+    let main = &stage.main;
+    main.layout.choose_toggle.set_active(true);
+    choose_heart(&stage)?;
+    stage.act("win.apply", None)?;
+    assert_eq!(glyph_in(&stage, "A")?, "heart-symbolic");
+    assert_eq!(checked(&stage, &names), [true, false, false]);
+    check(&stage, "B", true)?;
+    assert_eq!(main.layout.bar.title.title(), "2 folders");
+    choose_heart(&stage)?;
+    change_theme(&stage)?;
+    stage.act("win.regenerate", None)?;
+    assert!(until(|| (!main.layout.progress.reveals_child()).then_some(())).is_some());
+    assert_eq!(checked(&stage, &names), [true, true, false]);
+    check(&stage, "C", true)?;
+    assert_eq!(main.waiting_changes(), 3);
+    assert!(stage.sees_text("Apply to 3 Folders"));
+    assert!(stage.sees_text("3 folders"));
+    check(&stage, "C", false)?;
+    check(&stage, "A", false)?;
+    assert_eq!(main.layout.bar.title.title(), "B");
+    assert_eq!(stage.draft()?.glyph_name.as_deref(), Some("heart-symbolic"));
+    assert_eq!(main.waiting_changes(), 1);
+
+    check(&stage, "A", true)?;
+    choose_heart(&stage)?;
+    main.add_folder(&stage.folder("Z")?);
+    assert!(!main.layout.choose_toggle.is_active());
+    assert_eq!(main.waiting_changes(), 2);
+    assert_eq!(main.mark_of(&stage.key("A")), Some(true));
+    Ok(())
+}
+
+fn a_removal_is_undone_exactly(app: &adw::Application) -> TestResult {
+    let stage = Stage::new(app, "exactly", &["A", "B", "C"])?;
+    let main = &stage.main;
+    main.reload(Some(&stage.key("C")));
+    main.editor.size_slider.adjustment.set_value(60.0);
+    stage.act("win.remove", None)?;
+    stage.click("Undo")?;
+    assert_eq!(stage.draft()?.size, 0.6);
+    assert_eq!(main.mark_of(&stage.key("C")), Some(true));
+    assert!(stage.notified("Icon restored on “C”"));
+    stage.act("win.cancel", None)?;
+
+    stage.act("win.remove", None)?;
+    main.add_folder(&stage.folder("C")?);
+    choose_heart(&stage)?;
+    stage.click("Undo")?;
+    assert_eq!(glyph_in(&stage, "C")?, "star-symbolic");
+    assert_eq!(
+        stage.draft()?.glyph_name.as_deref(),
+        Some("heart-symbolic"),
+        "undoing erases a newer choice"
+    );
+    assert!(stage.notified("Icon restored on “C”"));
+    stage.act("win.cancel", None)?;
+
+    stage.act("win.remove", None)?;
+    let away = stage.root.join("away");
+    fs::rename(stage.key("C"), &away)?;
+    stage.click("Undo")?;
+    stage.answer("Close")?;
+    assert!(main.can_undo(), "a failed undo cannot be tried again");
+    fs::rename(&away, stage.key("C"))?;
+    stage.click("Undo")?;
+    assert_eq!(glyph_in(&stage, "C")?, "star-symbolic");
+    assert!(stage.notified("Icon restored on “C”"));
+
+    main.reload(Some(&stage.key("A")));
+    main.layout.choose_toggle.set_active(true);
+    check(&stage, "B", true)?;
+    stage.act("win.remove", None)?;
+    stage.answer("Remove")?;
+    main.add_folder(&stage.folder("A")?);
+    choose_heart(&stage)?;
+    stage.act("win.apply", None)?;
+    assert!(main.can_undo(), "applying to one folder forgets the others");
+    main.layout.toasts.dismiss_all();
+    Ok(())
+}
+
+fn a_found_folder_shows_its_icon(app: &adw::Application) -> TestResult {
+    let stage = Stage::new(app, "found", &["A", "B", "X"])?;
+    let main = &stage.main;
+    let new = stage.folder("New")?;
+    fs::remove_dir(stage.key("A"))?;
+    main.add_folder(&new);
+    main.relocate(&stage.key("A"), &new);
+    assert_eq!(stage.draft()?.glyph_name.as_deref(), Some("star-symbolic"));
+    assert_eq!(main.mark_of(&stage.key("New")), Some(false));
+
+    main.layout.toasts.dismiss_all();
+    main.reload(Some(&stage.key("B")));
+    stage.act("win.remove", None)?;
+    assert!(main.can_undo());
+    fs::remove_dir(stage.key("X"))?;
+    main.relocate(&stage.key("X"), &stage.folder("B")?);
+    assert!(!main.can_undo(), "undoing would replace the found icon");
+    Ok(())
+}
+
+fn each_action_reaches_its_own_folder(app: &adw::Application) -> TestResult {
+    let stage = Stage::new(app, "reaches", &["A", "B", "C"])?;
+    let main = &stage.main;
+    main.reload(Some(&stage.key("A")));
+    main.choose_glyph(Pictogram::Center);
+    stage.settle();
+    let picker = main.picker.borrow().upgrade().ok_or("no picker")?;
+    main.open_files(&[gio::File::for_path(stage.key("B"))]);
+    stage.settle();
+    assert!(main.window.visible_dialog().is_none());
+    picker.pick("heart-symbolic");
+    picker.choose_button.emit_clicked();
+    stage.settle();
+    assert_eq!(stage.draft()?.glyph_name.as_deref(), Some("star-symbolic"));
+    assert_eq!(main.waiting_changes(), 0);
+
+    write_custom_icon(&stage.folder("C")?, Some(USER_ICON))?;
+    main.reload(Some(&stage.key("C")));
+    choose_heart(&stage)?;
+    stage.click("Take Back the Custicon Icon")?;
+    assert_eq!(glyph_in(&stage, "C")?, "star-symbolic");
+    assert_eq!(main.mark_of(&stage.key("C")), Some(true));
+
+    change_theme(&stage)?;
+    gtk::prelude::WidgetExt::activate_action(&main.window, "win.regenerate", None)?;
+    gtk::prelude::WidgetExt::activate_action(&main.window, "win.apply", None)?;
+    assert!(until(|| (!main.layout.progress.reveals_child()).then_some(())).is_some());
+    stage.settle();
+    assert!(main.window.visible_dialog().is_none());
+    assert_eq!(glyph_in(&stage, "C")?, "heart-symbolic");
+
+    main.add_folder(&stage.folder("N1")?);
+    choose_heart(&stage)?;
+    stage.act("win.reset-all", None)?;
+    stage.answer("Remove All")?;
+    stage.answer("Close")?;
+    assert_eq!(stage.names(), ["N1"]);
+    assert_eq!(main.waiting_changes(), 1);
+    stage.act("win.reset-all", None)?;
+    assert!(main.window.visible_dialog().is_none());
+    Ok(())
+}
+
 fn the_narrow_window_keeps_everything(app: &adw::Application) -> TestResult {
     let stage = Stage::new(app, "narrow", &["One", "Two"])?;
     let layout = &stage.main.layout;
@@ -1056,6 +1321,100 @@ fn the_narrow_window_keeps_everything(app: &adw::Application) -> TestResult {
     let picker = stage.main.picker.borrow().upgrade().ok_or("no picker")?;
     until(|| picker.split.is_collapsed().then_some(())).ok_or("the picker stays wide")?;
     assert!(picker.split.shows_content());
+    picker.dialog.force_close();
+    stage.settle();
+
+    stage.main.reload(Some(&stage.key("One")));
+    layout.split.set_show_content(true);
+    stage.act("win.remove", None)?;
+    assert!(
+        !layout.split.shows_content(),
+        "removing an icon shows another folder"
+    );
+    Ok(())
+}
+
+fn is_control(widget: &gtk::Widget) -> bool {
+    widget.is_mapped()
+        && widget
+            .ancestor(gtk::WindowControls::static_type())
+            .is_none()
+        && widget.ancestor(adw::ToggleGroup::static_type()).is_none()
+        && widget.is_sensitive()
+        && widget.is_focusable()
+        && (widget.is::<gtk::Button>()
+            || widget.is::<gtk::ToggleButton>()
+            || widget.is::<gtk::CheckButton>()
+            || widget.is::<gtk::Switch>()
+            || widget.is::<gtk::Text>()
+            || widget.is::<gtk::Scale>()
+            || widget.is::<gtk::DrawingArea>())
+}
+
+fn unreachable(window: &gtk::Window, inside: &gtk::Widget) -> Vec<String> {
+    let is_placed = |widget: &gtk::Widget| !is_control(widget) || widget.width() > 10;
+    until(|| descendants(inside).iter().all(is_placed).then_some(()));
+    let mut reached: Vec<gtk::Widget> = Vec::new();
+    for _ in 0..150 {
+        inside.child_focus(gtk::DirectionType::TabForward);
+        if let Some(focus) = gtk::prelude::GtkWindowExt::focus(window) {
+            reached.push(focus);
+        }
+    }
+    descendants(inside)
+        .into_iter()
+        .filter(|widget| is_control(widget) && !reached.contains(widget))
+        .map(|widget| format!("{widget:?} {:?}", widget.css_classes()))
+        .collect()
+}
+
+fn every_control_is_reached_with_the_keyboard(app: &adw::Application) -> TestResult {
+    let stage = Stage::new(app, "keyboard", &["One", "Two"])?;
+    let main = &stage.main;
+    until(|| main.window.is_active().then_some(())).ok_or("the window has no focus")?;
+    main.reload(Some(&stage.key("One")));
+    choose_heart(&stage)?;
+    main.editor.badge_row.set_enable_expansion(true);
+    stage.settle();
+    let missing = unreachable(main.window.upcast_ref(), main.window.upcast_ref());
+    assert!(missing.is_empty(), "{missing:#?}");
+    assert_eq!(main.layout.bar.title.title(), "One", "Tab opens a folder");
+    main.window.set_default_size(380, 640);
+    until(|| main.layout.split.is_collapsed().then_some(())).ok_or("the window stays wide")?;
+    main.layout.split.set_show_content(true);
+    stage.settle();
+    let missing = unreachable(main.window.upcast_ref(), main.window.upcast_ref());
+    assert!(missing.is_empty(), "narrow: {missing:#?}");
+    main.choose_glyph(Pictogram::Center);
+    stage.settle();
+    let picker = main.picker.borrow().upgrade().ok_or("no picker")?;
+    picker.pick("heart-symbolic");
+    stage.settle();
+    let missing = unreachable(main.window.upcast_ref(), picker.dialog.upcast_ref());
+    assert!(missing.is_empty(), "{missing:#?}");
+    Ok(())
+}
+
+fn nothing_is_cut_at_the_smallest_sizes(app: &adw::Application) -> TestResult {
+    let stage = Stage::new(app, "smallest", &["One", "Two"])?;
+    let (main, layout) = (&stage.main, &stage.main.layout);
+    let needed = || layout.toasts.measure(gtk::Orientation::Horizontal, -1).0;
+    main.reload(Some(&stage.key("One")));
+    choose_heart(&stage)?;
+    main.editor.badge_row.set_enable_expansion(true);
+    for width in [725, 645] {
+        main.window.set_default_size(width, 640);
+        until(|| (main.window.width() == width).then_some(())).ok_or("no resize")?;
+        stage.settle();
+        assert_eq!(layout.split.is_collapsed(), width < 700);
+        assert!(needed() <= width, "{width} is too small for {}", needed());
+    }
+
+    main.window.set_default_size(360, 640);
+    until(|| layout.split.is_collapsed().then_some(())).ok_or("the window stays wide")?;
+    layout.show_progress(100, 1000);
+    stage.settle();
+    assert!(needed() <= 360, "one pane needs {}", needed());
     Ok(())
 }
 
@@ -1092,6 +1451,35 @@ const SCENARIOS: &[Scenario] = &[
     ("a_custom_color_is_typed", a_custom_color_is_typed),
     ("unapplied_changes_wait", unapplied_changes_wait),
     (
+        "closing_asks_only_for_waiting_changes",
+        closing_asks_only_for_waiting_changes,
+    ),
+    (
+        "several_folders_survive_other_actions",
+        several_folders_survive_other_actions,
+    ),
+    (
+        "the_checked_folders_stay_checked",
+        the_checked_folders_stay_checked,
+    ),
+    ("a_removal_is_undone_exactly", a_removal_is_undone_exactly),
+    (
+        "a_found_folder_shows_its_icon",
+        a_found_folder_shows_its_icon,
+    ),
+    (
+        "each_action_reaches_its_own_folder",
+        each_action_reaches_its_own_folder,
+    ),
+    (
+        "every_control_is_reached_with_the_keyboard",
+        every_control_is_reached_with_the_keyboard,
+    ),
+    (
+        "nothing_is_cut_at_the_smallest_sizes",
+        nothing_is_cut_at_the_smallest_sizes,
+    ),
+    (
         "the_narrow_window_keeps_everything",
         the_narrow_window_keeps_everything,
     ),
@@ -1114,6 +1502,14 @@ fn play(name: &str) -> TestResult {
     scenario(&app)
 }
 
+fn start(name: &str) -> std::io::Result<Child> {
+    let mut command = Command::new(std::env::current_exe()?);
+    command.args(["--exact", "the_interface_behaves", "--nocapture"]);
+    command.env(SCENARIO, name).env("LC_ALL", "C.UTF-8");
+    command.stdout(Stdio::piped()).stderr(Stdio::piped());
+    command.spawn()
+}
+
 #[test]
 fn the_interface_behaves() -> TestResult {
     let wanted = std::env::var(SCENARIO);
@@ -1124,21 +1520,23 @@ fn the_interface_behaves() -> TestResult {
         adw::init()?;
         return play(&name);
     }
-    let program = std::env::current_exe()?;
-    let mut running = Vec::new();
+    let mut running = VecDeque::new();
     for (name, _) in SCENARIOS {
-        let mut command = Command::new(&program);
-        command.args(["--exact", "the_interface_behaves", "--nocapture"]);
-        command.env(SCENARIO, name).env("LC_ALL", "C.UTF-8");
-        command.stdout(Stdio::piped()).stderr(Stdio::piped());
-        running.push((name, command.spawn()?));
+        if *name != NEEDS_FOCUS {
+            running.push_back((*name, start(name)?));
+        }
     }
     let mut failures = Vec::new();
-    for (name, child) in running {
+    let mut is_alone = false;
+    while let Some((name, child)) = running.pop_front() {
         let output = child.wait_with_output()?;
         if !output.status.success() {
             let said = [output.stdout, output.stderr].concat();
             failures.push(format!("{name}:\n{}", String::from_utf8_lossy(&said)));
+        }
+        if running.is_empty() && !is_alone {
+            is_alone = true;
+            running.push_back((NEEDS_FOCUS, start(NEEDS_FOCUS)?));
         }
     }
     assert!(failures.is_empty(), "{}", failures.join("\n"));

@@ -176,7 +176,15 @@ impl App {
 
     fn add_actions(self: &Rc<Self>) {
         let quit = gio::ActionEntry::builder("quit")
-            .activate(|application: &adw::Application, _, _| application.quit())
+            .activate(|application: &adw::Application, _, _| {
+                let windows = application.windows();
+                if windows.is_empty() {
+                    application.quit();
+                }
+                for window in windows {
+                    window.close();
+                }
+            })
             .build();
         let about = gio::ActionEntry::builder("about")
             .activate(|application: &adw::Application, _, _| {

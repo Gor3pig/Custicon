@@ -244,7 +244,6 @@ impl MainWindow {
         if let Some(report) = self.try_or_alert(&heading, restored) {
             self.drop_drafts(&report.restored);
             self.forget_undo(&report.restored);
-            self.choosing_off();
             self.reload(None);
             self.refresh_styles();
             self.show_restore_report(&report);

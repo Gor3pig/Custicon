@@ -255,7 +255,14 @@ impl MainWindow {
                     self.show_key(&key);
                 }
             }
-            [key] => self.show_key(key),
+            [key] => {
+                let had_batch = self.batch.borrow().is_some();
+                if had_batch {
+                    self.batch.replace(Some(vec![PathBuf::from(key)]));
+                    self.keep_batch();
+                }
+                self.show_key(key);
+            }
             keys => self.show_batch(keys.iter().map(PathBuf::from).collect()),
         }
     }
@@ -284,7 +291,11 @@ impl MainWindow {
     }
 
     pub fn reload(self: &Rc<Self>, select: Option<&str>) {
-        if let Some(key) = self.reload_rows(select) {
+        let selected = self.reload_rows(select);
+        if self.batch.borrow().is_some() {
+            return;
+        }
+        if let Some(key) = selected {
             self.show_key(&key);
         }
     }
@@ -292,9 +303,14 @@ impl MainWindow {
     pub(super) fn reload_rows(self: &Rc<Self>, select: Option<&str>) -> Option<String> {
         self.reloading.set(true);
         self.rebuild_rows();
-        let selected = self.select_row(select);
-        self.current.replace(selected.clone());
         let has_batch = self.batch.borrow().is_some();
+        let selected = if has_batch && !self.choosing.get() {
+            self.layout.list.unselect_all();
+            None
+        } else {
+            self.select_row(select)
+        };
+        self.current.replace(selected.clone());
         let page = if selected.is_some() || has_batch {
             super::layout::MAIN_PAGE
         } else {
@@ -375,9 +391,6 @@ impl MainWindow {
     }
 
     pub(super) fn keep_batch(&self) -> bool {
-        if self.choosing.get() {
-            return false;
-        }
         let Some(folders) = self.batch.take() else {
             return false;
         };
@@ -389,12 +402,15 @@ impl MainWindow {
             let Some(key) = folder.to_str().map(str::to_owned) else {
                 continue;
             };
-            if draft.is_ready() || !known.contains(&key) {
-                let draft = Draft {
-                    folder,
-                    ..draft.clone()
-                };
-                self.drafts.borrow_mut().insert(key, draft);
+            let is_known = known.contains(&key);
+            let kept = Draft {
+                folder,
+                ..draft.clone()
+            };
+            if draft.is_ready() {
+                self.drafts.borrow_mut().insert(key, kept);
+            } else if !is_known {
+                self.drafts.borrow_mut().entry(key).or_insert(kept);
             }
         }
         self.refresh_marks();
@@ -402,6 +418,11 @@ impl MainWindow {
     }
 
     fn fill_rows(self: &Rc<Self>, signature: &Signature) {
+        let checked: HashSet<String> = {
+            let rows = self.rows.borrow();
+            let checked = rows.iter().filter(|row| row.check.is_active());
+            checked.map(|row| row.key.clone()).collect()
+        };
         self.rows.borrow_mut().clear();
         self.layout.list.remove_all();
         let scale = signature.scale;
@@ -420,8 +441,9 @@ impl MainWindow {
                 texture,
                 warning: warning.as_deref(),
             };
-            self.add_row(key, &content);
+            self.add_row(key, &content, checked.contains(key));
         }
+        self.show_chosen();
         let items = signature.items.iter();
         let used: HashSet<&str> = items.map(|item| item.entry.digest.as_str()).collect();
         self.row_textures
@@ -429,8 +451,9 @@ impl MainWindow {
             .retain(|(digest, known), _| *known == scale && used.contains(digest.as_str()));
     }
 
-    fn add_row(self: &Rc<Self>, key: &str, content: &Content<'_>) {
+    fn add_row(self: &Rc<Self>, key: &str, content: &Content<'_>, is_checked: bool) {
         let row = Row::new(key, content, self.choosing.get());
+        row.check.set_active(is_checked);
         row.check.connect_toggled(clone!(
             #[weak(rename_to = this)]
             self,
@@ -465,10 +488,6 @@ impl MainWindow {
             .borrow_mut()
             .insert(key, texture.clone());
         Some(texture)
-    }
-
-    pub(super) fn has_rows(&self) -> bool {
-        !self.rows.borrow().is_empty()
     }
 
     pub(super) fn is_lost(status: Status) -> bool {
