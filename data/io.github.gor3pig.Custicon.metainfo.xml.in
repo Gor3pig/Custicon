@@ -111,6 +111,18 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="2.0.0" date="2026-12-22">
+      <description>
+        <p>Custicon is entirely rewritten in Rust: same look, same features, faster and more reliable.</p>
+        <ul>
+          <li>The window opens about twice as fast, icons are regenerated about twice as fast, and the application uses a third less memory</li>
+          <li>Your folders, styles, favorites and icon sets are kept as they are</li>
+          <li>Your settings and your icons stay safe after a sudden stop, a full disk, or two copies of the application at the same time</li>
+          <li>The original icon of a folder is given back even after an interrupted change</li>
+          <li>Damaged or hostile SVG files are refused without slowing down or stopping the application</li>
+        </ul>
+      </description>
+    </release>
     <release version="1.8.2" date="2026-11-17">
       <description>
         <p>The custom color picker is easier to use.</p>
