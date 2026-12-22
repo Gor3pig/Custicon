@@ -33,7 +33,7 @@ const SCROLL_FACTOR: f64 = 1.06;
 const SUGGESTION_SIZE: i32 = 22;
 const DEFAULT_BADGE_PERCENT: f64 = 30.0;
 const CORNER_SIZE: i32 = 18;
-const STACKED_CONDITION: &str = "max-width: 680sp";
+const STACKED_CONDITION: &str = "max-width: 640sp";
 const WIDE_CONDITION: &str = "min-width: 820sp";
 
 pub const GLYPH_SIZE: i32 = 28;

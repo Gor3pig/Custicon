@@ -1402,6 +1402,8 @@ fn nothing_is_cut_at_the_smallest_sizes(app: &adw::Application) -> TestResult {
     main.reload(Some(&stage.key("One")));
     choose_heart(&stage)?;
     main.editor.badge_row.set_enable_expansion(true);
+    until(|| (main.editor.preview_size() == 200).then_some(()))
+        .ok_or("the default window has one column")?;
     for width in [725, 645] {
         main.window.set_default_size(width, 640);
         until(|| (main.window.width() == width).then_some(())).ok_or("no resize")?;
