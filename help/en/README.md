@@ -44,12 +44,12 @@ The window opens at a size where everything is visible, adapted to your screen, 
 
 ## Choosing the pictogram
 
-Four possibilities, in the **Pictogram** line of the editor. Under it, **Suggestions** offers a few pictograms
+Four possibilities, in the **Pictogram** group of the editor: the **Choose…** button opens the list of pictograms, and the arrow next to it (**Other Sources**) offers a file or letters. Under it, **Suggestions** offers a few pictograms
 that match the name of the folder (for example a camera for a folder called “Photos”): one click chooses one.
 
 ### A system icon, or an icon from a bundled set
 
-**Choose…** opens the list of pictograms. A switch at the top goes from one source to another:
+**Choose…** opens the list of pictograms. The side bar goes from one source to another:
 
 - **Icon theme**: the pictograms of your current theme.
 - **Phosphor**: 1,500 pictograms shipped with Custicon (animals, places, objects, symbols…).
@@ -67,9 +67,10 @@ that match the name of the folder (for example a camera for a folder called “P
 - Type a word in the search field, in English or in French. The names are in English
   (for example `camera`, `music`, `folder`, `star`), but Custicon also knows French words
   (`maison`, `musique`, `étoile`, `photo`, `chat`, `voiture`…), ignoring accents and case.
-  The search stays in place when you switch sets.
-- The **All** menu next to the sources narrows the list to a category (animals, places, objects…).
-- The side bar lists the **Suggestions** for the folder, your **Recent** pictograms and your **Favorites**. The star at the bottom adds or removes the selected pictogram from the favorites. On a narrow window, the side bar is hidden.
+  The search stays in place when you switch sources, and also works in your recent pictograms and your favorites.
+- The **All** menu under the search field narrows a bundled set to a category (animals, places, objects…).
+- The side bar starts with the **Suggestions** for the folder, your **Recent** pictograms and your **Favorites**. The star at the bottom adds or removes the selected pictogram from the favorites.
+- On a narrow window, the arrow at the top left goes back to the list of sources.
 - Click a pictogram then **Choose**, or double-click it.
 - If the current theme does not provide the requested icon, Custicon uses the Adwaita one.
 - A pictogram from a bundled set is shown with the name of the set after its name, for example “camera (Phosphor)”.
@@ -79,7 +80,7 @@ that match the name of the folder (for example a camera for a folder called “P
 
 ### A file
 
-**SVG or PNG File…** lets you use your own image.
+**SVG or PNG File…**, in the menu next to **Choose…**, lets you use your own image.
 
 - **Tint the Pictogram** applies the chosen color to the image. For an SVG, the original colors are replaced;
   for a PNG, only the shape (the transparency) is kept.
@@ -87,7 +88,7 @@ that match the name of the folder (for example a camera for a folder called “P
 
 ### Letters or symbols
 
-**Letters or Symbols…** lets you type 1 to 3 characters (for example `Z`, `A1`, `é`) that serve as the pictogram.
+**Letters or Symbols…**, in the same menu, lets you type 1 to 3 characters (for example `Z`, `A1`, `é`) that serve as the pictogram.
 They are drawn as vectors and tinted like any theme pictogram. A character the font cannot draw is refused with a message.
 Choosing an icon or a file clears the text, and the other way round.
 
@@ -96,14 +97,14 @@ Choosing an icon or a file clears the text, and the other way round.
 Use your own SVG icons as a set, next to Phosphor, Emoji and Brands. Open the main menu, choose **Manage Icon Sets…**, then **Add a Set from a
 Folder…**, pick a folder of `.svg` files and give the set a name. Custicon checks each file, keeps a copy in its own data (you can move or
 delete the original folder afterwards) and reports how many icons were added and how many were ignored (unreadable, too large, or a second file with
-the same name once simplified). The set then has its own button in the picker, and its icons are searched by file name.
+the same name once simplified). The set then has its own line in the side bar of the picker, and its icons are searched by file name.
 
 - The icons are tinted like the Phosphor ones: use simple shapes.
 - Up to 8 sets and 2,000 SVG files per set; a file may be up to 2 MB.
-- Click the arrow of a set to see its icons. **Add Icons…** adds several SVG files at once (a file with the name of an existing icon replaces it, an identical one is ignored),
-  **Search in this set** narrows the list, and **Remove** next to an icon takes it out after a confirmation (a set always keeps at least one icon).
+- Click a set to see its icons. **Add Icons…** adds several SVG files at once (a file with the name of an existing icon replaces it, an identical one is ignored),
+  **Search in this set** narrows the list, and the trash button next to an icon takes it out after a confirmation (a set always keeps at least one icon).
 - Adding a folder under a name that already exists replaces that set; the folders customized with it are then reported as outdated, and **Regenerate** updates them.
-- **Remove** deletes a set but never changes the folders already customized: Custicon keeps a copy of the icons they use.
+- **Remove Set**, at the bottom of the page of the set, deletes it but never changes the folders already customized: Custicon keeps a copy of the icons they use.
 - Custicon does not check the licence of your icons: make sure you may use them. A backup file never contains images, so on another computer add the set again before restoring.
 
 ## Adjusting the appearance
@@ -129,18 +130,18 @@ The right column sets the rendering.
   - The palette and the custom swatch work as for the folder tint.
 - **Size**: from 20% to 300% of the original size.
 - **Horizontal** and **Vertical**: the position, from -50% to +50%, from the center of the folder face.
-- **Reset to Defaults** brings back no tint, the automatic color, and the original size and position.
+- **Reset to Defaults**, in the menu at the top right of the folder (**Folder Menu**), brings back no tint, the automatic color, and the original size and position.
 
 The sliders move in steps of 0.5% (arrow keys; Page Up and Page Down move by 5%). You can also type a value in the field
 next to each slider (size, position, badge size): a value outside the allowed range is brought back to the nearest limit.
 
 You can also act directly on the preview: **drag the pictogram** to move it and **scroll the wheel** over it to resize it.
-The sliders follow. On a narrow window, the two columns stack, the buttons at the bottom wrap onto several lines and the
+The sliders follow. On a narrow window, the two columns stack, **Apply** moves to the bottom and the
 editor scrolls. On a wide window, the preview is drawn larger.
 
 ### Named styles
 
-The **Styles** button (next to **Reset to Defaults**) saves the current appearance under a name
+The **Styles** button (under the preview) saves the current appearance under a name
 (folder tint, color, pictogram tint, size and positions, never the pictogram itself). A click on a style applies it
 to the current folder; the trash icon deletes it. Styles can be exchanged between machines with
 **Export Styles…** and **Import Styles…** in the main menu: an imported style replaces the one with the same name,
@@ -155,7 +156,10 @@ freely. The pictogram is never remembered, and folders already customized do not
 
 ## Applying and seeing the result
 
-Press **Apply**. A message confirms the operation.
+Press **Apply**, at the top right. A message confirms the operation.
+
+Settings that are not applied yet are kept while the window is open, even if you go to another folder: a blue dot marks the
+folder in the list. **Cancel** gives the folder back its saved settings, or takes a folder you have just added out of the list.
 
 > [!IMPORTANT]
 > **Most file managers do not refresh their icons by themselves.** Press **F5** in the window of your file manager
@@ -163,7 +167,7 @@ Press **Apply**. A message confirms the operation.
 
 ## Managing your folders
 
-The list on the left shows all the customized folders, in alphabetical order. Each folder can
+The list on the left shows all the customized folders and the ones you have just added, in alphabetical order. Each folder can
 show an alert:
 
 <img src="../../data/screenshots/en-states.png" alt="Folders in a special state" width="800">
@@ -207,8 +211,8 @@ Two ways to give the same pictogram and the same look to several folders:
 
 From two folders, the editor shows “3 folders” and the **Apply to 3 Folders** button. Choose the pictogram and
 the appearance as usual, then apply: every folder gets them, replacing its previous icon. If some folders fail,
-the others are still done and a report lists the failures. Turn the selection mode off with the same button.
-To remove the icons of several folders at once, tick them in the selection mode: the button **Remove 3 Icons** asks for confirmation, then a notification offers **Undo** for the whole batch.
+the others are still done and a report lists the failures. Leave the selection mode with **Cancel** or the Escape key. On a narrow window, tick the folders and then press **Set Up 3 Folders**.
+To remove the icons of several folders at once, tick them in the selection mode, then choose **Remove 3 Icons…** in the menu at the top right: it asks for confirmation, then a notification offers **Undo** for the whole batch.
 
 ## Corner badge
 
@@ -217,13 +221,13 @@ pictogram. It is handy to mark a state (a lock, a check mark, a star) without hi
 
 <img src="../../data/screenshots/en-badge.png" alt="The corner badge settings" width="800">
 
-Turn on **Corner Badge** at the bottom of the editor. The settings appear:
+Turn on **Corner Badge** at the end of the settings. The settings appear:
 - **Badge Pictogram**: **Choose…** opens the same picker as the main pictogram (a check mark is proposed first).
 - **Corner**: one of the four corners, bottom right by default.
 - **Badge Color**: the palette of the pictograms, or your own color.
 - **Badge Size**: from 15 % to 50 % of the width of the folder, 30 % by default.
 
-To put only a badge on a folder, click **Remove** next to the central pictogram: the badge then stays alone on the folder icon. **Apply** stays available as long as a badge or a central pictogram is set.
+To put only a badge on a folder, click the clear button next to the central pictogram: the badge then stays alone on the folder icon. **Apply** stays available as long as a badge or a central pictogram is set.
 
 The preview shows the badge at once. The badge is stored with the folder, follows regenerations, applies to every folder
 of a selection, and is not part of the settings kept for the next folders. Turn the switch off to remove it:
@@ -258,25 +262,26 @@ Nothing is changed until you click **Repair**, and only the ticked folders are t
 
 ## Removing an icon
 
-**Remove Icon** asks for confirmation. The folder gets back the icon it had before Custicon:
+**Remove Icon**, in the menu at the top right of the folder, acts at once. The folder gets back the icon it had before Custicon:
 no custom icon, or the one you chose yourself in your file manager.
 The content of the folder is never touched.
 
-Right after a removal, a notification offers **Undo** for a few seconds: the icon is restored with
+Right after a removal, a notification offers **Undo** and stays until you close it: the icon is restored with
 its settings, even if the pictogram file has disappeared in the meantime.
 
 **Remove All Icons…** (main menu) does the same for every folder, after confirmation, and shows
 a report. It is the right precaution before uninstalling Custicon with data removal.
 
-**Forget This Folder** (for a folder that is missing or whose icon you changed) simply stops
-tracking it, without changing the current icon.
+**Forget This Folder…** (in the same menu, for a folder that is missing or whose icon you changed) simply stops
+tracking it after confirmation, without changing the current icon.
 
 ## After a theme change
 
 When you change the icon theme, the icons already placed keep the old folder. A banner “Some icons no longer match
 your icon theme or accent color” then offers to regenerate them in one click.
-**Regenerate All Icons** (button at the bottom of the list, or Ctrl+R) recomputes them with the new theme,
-keeping your settings, folder tint included. A report tells what was updated, skipped or not found.
+**Regenerate All Icons** (main menu, or Ctrl+R) recomputes them with the new theme,
+keeping your settings, folder tint included. A bar shows the progress, and you can keep using the window. A message then tells how many icons
+were updated; if some were skipped or not found, a report lists them.
 Folders whose icon you changed outside Custicon are skipped.
 
 Then press F5 in your file manager.
@@ -286,7 +291,7 @@ Then press F5 in your file manager.
 At the top of the main menu, three round swatches choose the appearance of Custicon: **System** (the default: Custicon follows
 your desktop), **Light** or **Dark**. The choice is kept from one launch to the next.
 
-The main menu contains **Help** (F1 key), which opens this guide in the language of your desktop (English or French),
+The main menu contains **Keyboard Shortcuts**, **Help** (F1 key), which opens this guide in the language of your desktop (English or French),
 and **About Custicon**. The About dialog shows the version, what is new in this version (**What’s New**),
 the support and issue links, the credits and the licenses, including the one of the Phosphor set.
 

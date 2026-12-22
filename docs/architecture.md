@@ -43,7 +43,7 @@ la résolution des thèmes et l’interface. Le code n’a ni `unwrap` ni `expec
 | `preferences.rs`, `library.rs`, `backup.rs` | Apparence mémorisée (`defaults.json`), styles (`styles.json`), pictogrammes récents et favoris (`picker.json`), exports et sauvegardes. |
 | `service.rs`, `reports.rs` | Appliquer (un dossier ou plusieurs avec `apply_many`, qui continue après un échec et rend un compte rendu), réinitialiser, annuler un retrait, retrouver un dossier déplacé, régénérer, réparer, nettoyer. Seul point d’entrée de l’interface. |
 | `aboutinfo.rs`, `i18n.rs` | Notes de version lues dans la metainfo et adresse du guide selon la langue ; traductions. |
-| `ui/` | Fenêtre (liste, mode sélection, lot de dossiers), éditeur en deux colonnes (aperçu manipulable à la souris), palette de pastilles, sélecteur de pictogramme (`Gtk.GridView`), jeux personnels, boîte « À propos » et logique de présentation. |
+| `ui/` | Fenêtre (liste, mode sélection, lot de dossiers, réglages en attente par dossier), barre du dossier (`window/folderbar.rs` : Appliquer, Annuler, menu), éditeur en deux colonnes (aperçu manipulable à la souris), palette de pastilles, sélecteur de pictogramme (barre des sources et `Gtk.GridView`), jeux personnels (une page par jeu), boîte « À propos » et logique de présentation. |
 | `app.rs`, `capture.rs` | Application, et mode capture d’écran (fonction `capture`, absente du paquet). |
 
 L’outil `build-aux/tools/` prépare les données du dépôt :

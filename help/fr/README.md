@@ -44,12 +44,12 @@ La fenêtre s’ouvre à une taille où tout est visible, adaptée à votre écr
 
 ## Choisir le pictogramme
 
-Quatre possibilités, sur la ligne **Pictogramme** de l’éditeur. Dessous, **Suggestions** propose quelques pictogrammes
+Quatre possibilités, dans le groupe **Pictogramme** de l’éditeur : le bouton **Choisir…** ouvre la liste des pictogrammes, et la flèche à côté (**Autres sources**) propose un fichier ou des lettres. Dessous, **Suggestions** propose quelques pictogrammes
 qui correspondent au nom du dossier (par exemple un appareil photo pour un dossier « Photos ») : un clic suffit à en choisir un.
 
 ### Une icône du système, ou d’un jeu fourni
 
-**Choisir…** ouvre la liste des pictogrammes. Un sélecteur en haut passe d’une source à l’autre :
+**Choisir…** ouvre la liste des pictogrammes. La barre latérale passe d’une source à l’autre :
 
 - **Thème d’icônes** : les pictogrammes de votre thème actif.
 - **Phosphor** : 1 500 pictogrammes livrés avec Custicon (animaux, lieux, objets, symboles…).
@@ -67,9 +67,10 @@ qui correspondent au nom du dossier (par exemple un appareil photo pour un dossi
 - Tapez un mot dans le champ de recherche, en anglais ou en français. Les noms sont en anglais
   (par exemple `camera`, `music`, `folder`, `star`), mais Custicon connaît aussi des mots français
   (`maison`, `musique`, `étoile`, `photo`, `chat`, `voiture`…), sans tenir compte des accents ni des majuscules.
-  La recherche reste en place quand vous changez de jeu.
-- Le menu **Toutes** à côté des sources restreint la liste à une catégorie (animaux, lieux, objets…).
-- La barre latérale liste les **Suggestions** pour le dossier, vos pictogrammes **Récents** et vos **Favoris**. L’étoile en bas ajoute ou retire le pictogramme sélectionné des favoris. Sur une fenêtre étroite, la barre latérale est masquée.
+  La recherche reste en place quand vous changez de source, et fonctionne aussi dans vos pictogrammes récents et vos favoris.
+- Le menu **Toutes** sous le champ de recherche restreint un jeu fourni à une catégorie (animaux, lieux, objets…).
+- La barre latérale commence par les **Suggestions** pour le dossier, vos pictogrammes **Récents** et vos **Favoris**. L’étoile en bas ajoute ou retire le pictogramme sélectionné des favoris.
+- Sur une fenêtre étroite, la flèche en haut à gauche revient à la liste des sources.
 - Cliquez sur un pictogramme puis sur **Choisir**, ou double-cliquez dessus.
 - Si le thème actif ne fournit pas l’icône demandée, Custicon utilise celle d’Adwaita.
 - Un pictogramme d’un jeu fourni est indiqué avec le nom du jeu après son nom, par exemple « camera (Phosphor) ».
@@ -79,7 +80,7 @@ qui correspondent au nom du dossier (par exemple un appareil photo pour un dossi
 
 ### Un fichier
 
-**Fichier SVG ou PNG…** permet de prendre votre propre image.
+**Fichier SVG ou PNG…**, dans le menu à côté de **Choisir…**, permet de prendre votre propre image.
 
 - **Teinter le pictogramme** applique la couleur choisie à l’image. Pour un SVG, les couleurs
   d’origine sont remplacées ; pour un PNG, seule la forme (la transparence) est conservée.
@@ -87,23 +88,23 @@ qui correspondent au nom du dossier (par exemple un appareil photo pour un dossi
 
 ### Des lettres ou des symboles
 
-**Lettres ou symboles…** permet de taper 1 à 3 caractères (par exemple `Z`, `A1`, `é`) qui servent de pictogramme.
+**Lettres ou symboles…**, dans le même menu, permet de taper 1 à 3 caractères (par exemple `Z`, `A1`, `é`) qui servent de pictogramme.
 Ils sont dessinés en vectoriel et teintés comme n’importe quel pictogramme du thème. Un caractère que la police
 ne sait pas dessiner est refusé avec un message. Choisir une icône ou un fichier efface le texte, et inversement.
 
 ### Vos propres jeux d’icônes
 
-Utilisez vos icônes SVG comme un jeu, à côté de Phosphor, Émoji et Marque. Ouvrez le menu principal, choisissez **Gérer les jeux d’icônes…**, puis
+Utilisez vos icônes SVG comme un jeu, à côté de Phosphor, Émoji et Marques. Ouvrez le menu principal, choisissez **Gérer les jeux d’icônes…**, puis
 **Ajouter un jeu depuis un dossier…**, choisissez un dossier de fichiers `.svg` et donnez un nom au jeu. Custicon contrôle chaque fichier, en garde une copie
 dans ses données (vous pouvez ensuite déplacer ou supprimer le dossier d’origine) et indique combien d’icônes ont été ajoutées et combien ont été ignorées
-(illisibles, trop grosses, ou deuxième fichier de même nom une fois simplifié). Le jeu a ensuite son propre bouton dans le sélecteur, et ses icônes se cherchent par nom de fichier.
+(illisibles, trop grosses, ou deuxième fichier de même nom une fois simplifié). Le jeu a ensuite sa propre ligne dans la barre latérale du sélecteur, et ses icônes se cherchent par nom de fichier.
 
 - Les icônes sont teintées comme celles de Phosphor : préférez des formes simples.
 - Jusqu’à 8 jeux et 2 000 fichiers SVG par jeu ; un fichier peut peser jusqu’à 2 Mo.
-- Cliquez sur la flèche d’un jeu pour voir ses icônes. **Ajouter des icônes…** ajoute plusieurs fichiers SVG d’un coup (un fichier de même nom qu’une icône existante la remplace, un fichier identique est ignoré),
-  **Chercher dans ce jeu** réduit la liste, et **Retirer** à côté d’une icône l’enlève après une confirmation (un jeu garde toujours au moins une icône).
+- Cliquez sur un jeu pour voir ses icônes. **Ajouter des icônes…** ajoute plusieurs fichiers SVG d’un coup (un fichier de même nom qu’une icône existante la remplace, un fichier identique est ignoré),
+  **Chercher dans ce jeu** réduit la liste, et la corbeille à côté d’une icône l’enlève après une confirmation (un jeu garde toujours au moins une icône).
 - Ajouter un dossier sous un nom qui existe déjà remplace ce jeu ; les dossiers personnalisés avec lui sont alors signalés comme périmés, et **Régénérer** les met à jour.
-- **Retirer** supprime un jeu sans jamais changer les dossiers déjà personnalisés : Custicon garde une copie des icônes qu’ils utilisent.
+- **Retirer le jeu**, en bas de la page du jeu, le supprime sans jamais changer les dossiers déjà personnalisés : Custicon garde une copie des icônes qu’ils utilisent.
 - Custicon ne vérifie pas la licence de vos icônes : assurez-vous d’avoir le droit de les utiliser. Un fichier de sauvegarde ne contient jamais d’images : sur un autre ordinateur, ajoutez d’abord le jeu avant de restaurer.
 
 ## Régler l’apparence
@@ -129,19 +130,19 @@ La colonne de droite règle le rendu.
   - La palette et la pastille personnalisée fonctionnent comme pour la teinte du dossier.
 - **Taille** : de 20 % à 300 % de la taille d’origine.
 - **Horizontal** et **Vertical** : la position, de -50 % à +50 %, depuis le centre de la face du dossier.
-- **Rétablir les valeurs par défaut** remet l’absence de teinte, la couleur automatique, la taille et la position d’origine.
+- **Rétablir les valeurs par défaut**, dans le menu en haut à droite du dossier (**Menu du dossier**), remet l’absence de teinte, la couleur automatique, la taille et la position d’origine.
 
 Les curseurs avancent par pas de 0,5 % (flèches du clavier ; Page précédente et Page suivante par pas de 5 %). Vous pouvez aussi
 saisir une valeur dans le champ à côté de chaque curseur (taille, position, taille de la pastille) : une valeur hors des limites
 est ramenée à la limite la plus proche.
 
 Vous pouvez aussi agir directement sur l’aperçu : **faites glisser le pictogramme** pour le déplacer et **utilisez la molette** au-dessus pour le redimensionner.
-Les curseurs suivent. Sur une fenêtre étroite, les deux colonnes s’empilent, les boutons du bas passent à la ligne et l’éditeur
+Les curseurs suivent. Sur une fenêtre étroite, les deux colonnes s’empilent, **Appliquer** passe en bas et l’éditeur
 défile. Sur une grande fenêtre, l’aperçu est dessiné plus grand.
 
 ### Styles nommés
 
-Le bouton **Styles** (à côté de **Rétablir les valeurs par défaut**) enregistre l’apparence actuelle sous un nom
+Le bouton **Styles** (sous l’aperçu) enregistre l’apparence actuelle sous un nom
 (teinte du dossier, couleur, teinte du pictogramme, taille et positions, jamais le pictogramme). Un clic sur un style
 l’applique au dossier en cours ; l’icône de corbeille le supprime. Les styles peuvent être échangés entre machines avec
 **Exporter les styles…** et **Importer des styles…** dans le menu principal : un style importé remplace celui du même nom,
@@ -156,7 +157,11 @@ modifier librement. Le pictogramme n’est jamais retenu, et les dossiers déjà
 
 ## Appliquer et voir le résultat
 
-Appuyez sur **Appliquer**. Un message confirme l’opération.
+Appuyez sur **Appliquer**, en haut à droite. Un message confirme l’opération.
+
+Les réglages pas encore appliqués sont gardés tant que la fenêtre est ouverte, même si vous passez à un autre dossier : un point
+bleu marque le dossier dans la liste. **Annuler** rend au dossier ses réglages enregistrés, ou retire de la liste un dossier que
+vous venez d’ajouter.
 
 > [!IMPORTANT]
 > **La plupart des gestionnaires de fichiers n’actualisent pas leurs icônes tout seuls.** Appuyez sur **F5** dans la fenêtre de votre gestionnaire
@@ -164,7 +169,7 @@ Appuyez sur **Appliquer**. Un message confirme l’opération.
 
 ## Gérer ses dossiers
 
-La liste de gauche montre tous les dossiers personnalisés, par ordre alphabétique. Chaque dossier peut
+La liste de gauche montre tous les dossiers personnalisés et ceux que vous venez d’ajouter, par ordre alphabétique. Chaque dossier peut
 afficher une alerte :
 
 <img src="../../data/screenshots/fr-states.png" alt="Des dossiers dans un état particulier" width="800">
@@ -209,8 +214,8 @@ Deux façons de donner le même pictogramme et le même aspect à plusieurs doss
 
 À partir de deux dossiers, l’éditeur affiche « 3 dossiers » et le bouton **Appliquer à 3 dossiers**. Choisissez le pictogramme
 et l’apparence comme d’habitude, puis appliquez : chaque dossier les reçoit, à la place de son icône précédente. Si certains échouent,
-les autres sont quand même faits et un compte rendu liste les échecs. Quittez le mode sélection avec le même bouton.
-Pour retirer les icônes de plusieurs dossiers d’un coup, cochez-les en mode sélection : le bouton **Retirer 3 icônes** demande une confirmation, puis une notification propose **Annuler** pour tout le lot.
+les autres sont quand même faits et un compte rendu liste les échecs. Quittez le mode sélection avec **Annuler** ou la touche Échap. Sur une fenêtre étroite, cochez les dossiers puis appuyez sur **Régler 3 dossiers**.
+Pour retirer les icônes de plusieurs dossiers d’un coup, cochez-les en mode sélection, puis choisissez **Retirer 3 icônes…** dans le menu en haut à droite : une confirmation est demandée, puis une notification propose **Annuler** pour tout le lot.
 
 ## Pastille de coin
 
@@ -219,13 +224,13 @@ pictogramme central. Elle sert à marquer un état (un cadenas, une coche, une �
 
 <img src="../../data/screenshots/fr-badge.png" alt="Les réglages de la pastille de coin" width="800">
 
-Activez **Pastille de coin** en bas de l’éditeur. Les réglages apparaissent :
+Activez **Pastille de coin** à la fin des réglages. Les réglages apparaissent :
 - **Pictogramme de la pastille** : **Choisir…** ouvre le même sélecteur que pour le pictogramme principal (une coche est proposée d’abord).
 - **Coin** : l’un des quatre coins, en bas à droite par défaut.
 - **Couleur du rond** : la palette des pictogrammes, ou votre propre couleur.
 - **Taille de la pastille** : de 15 % à 50 % de la largeur du dossier, 30 % par défaut.
 
-Pour ne poser qu’une pastille sur un dossier, cliquez sur **Retirer** à côté du pictogramme central : la pastille reste seule sur l’icône du dossier. **Appliquer** reste disponible tant qu’une pastille ou un pictogramme central est défini.
+Pour ne poser qu’une pastille sur un dossier, cliquez sur le bouton d’effacement à côté du pictogramme central : la pastille reste seule sur l’icône du dossier. **Appliquer** reste disponible tant qu’une pastille ou un pictogramme central est défini.
 
 L’aperçu montre la pastille tout de suite. Elle est enregistrée avec le dossier, suit les régénérations, s’applique à tous les dossiers
 d’une sélection, et ne fait pas partie des réglages gardés pour les prochains dossiers. Désactivez l’interrupteur pour la retirer :
@@ -260,25 +265,26 @@ Rien n’est modifié avant de cliquer sur **Réparer**, et seuls les dossiers c
 
 ## Retirer une icône
 
-**Retirer l’icône** demande une confirmation. Le dossier retrouve l’icône qu’il avait avant Custicon :
+**Retirer l’icône**, dans le menu en haut à droite du dossier, agit tout de suite. Le dossier retrouve l’icône qu’il avait avant Custicon :
 aucune icône personnalisée, ou celle que vous aviez choisie vous-même dans votre gestionnaire de fichiers.
 Le contenu du dossier n’est jamais touché.
 
-Juste après un retrait, une notification propose **Annuler** pendant quelques secondes : l’icône est rétablie avec
+Juste après un retrait, une notification propose **Annuler** et reste affichée jusqu’à ce que vous la fermiez : l’icône est rétablie avec
 ses réglages, même si le fichier du pictogramme a disparu entre-temps.
 
 **Retirer toutes les icônes…** (menu principal) fait la même chose pour tous les dossiers, après confirmation, et affiche
 un compte rendu. C’est la bonne précaution avant de désinstaller Custicon avec suppression des données.
 
-**Oublier ce dossier** (pour un dossier introuvable ou dont vous avez changé l’icône) arrête simplement
-le suivi, sans modifier l’icône actuelle.
+**Oublier ce dossier…** (dans le même menu, pour un dossier introuvable ou dont vous avez changé l’icône) arrête simplement
+le suivi après confirmation, sans modifier l’icône actuelle.
 
 ## Après un changement de thème
 
 Quand vous changez de thème d’icônes, les icônes déjà posées gardent l’ancien dossier. Un bandeau « Certaines icônes
 ne correspondent plus à votre thème d’icônes ou à votre couleur d’accent » propose alors de les régénérer en un clic.
-**Régénérer toutes les icônes** (bouton en bas de la liste, ou Ctrl+R) les recalcule avec le nouveau thème,
-en gardant vos réglages, y compris la teinte du dossier. Un compte rendu indique ce qui a été mis à jour, ignoré ou introuvable.
+**Régénérer toutes les icônes** (menu principal, ou Ctrl+R) les recalcule avec le nouveau thème,
+en gardant vos réglages, y compris la teinte du dossier. Une barre montre l’avancement, et la fenêtre reste utilisable. Un message indique ensuite combien d’icônes
+ont été mises à jour ; si certaines ont été ignorées ou sont introuvables, un compte rendu les liste.
 Les dossiers dont vous avez changé l’icône en dehors de Custicon sont ignorés.
 
 Appuyez ensuite sur F5 dans votre gestionnaire de fichiers.
@@ -288,7 +294,7 @@ Appuyez ensuite sur F5 dans votre gestionnaire de fichiers.
 En haut du menu principal, trois pastilles rondes choisissent l’apparence de Custicon : **Système** (par défaut : Custicon suit
 votre bureau), **Clair** ou **Sombre**. Le choix est conservé d’un lancement à l’autre.
 
-Le menu principal contient **Aide** (touche F1), qui ouvre ce guide dans la langue de votre bureau (français ou anglais),
+Le menu principal contient **Raccourcis clavier**, **Aide** (touche F1), qui ouvre ce guide dans la langue de votre bureau (français ou anglais),
 et **À propos de Custicon**. La boîte « À propos » montre la version, les nouveautés de cette version (**Quoi de neuf**),
 les liens d’assistance et de signalement d’un problème, les crédits et les licences, dont celle du jeu Phosphor.
 
