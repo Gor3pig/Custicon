@@ -1,4 +1,7 @@
 use std::env;
+use std::ffi::{OsStr, OsString};
+use std::fs;
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Component, Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -16,6 +19,8 @@ const OWN_DATA_VARIABLE: &str = "CUSTICON_DATA_HOME";
 const DATA_VARIABLE: &str = "XDG_DATA_HOME";
 const HOST_DATA_VARIABLE: &str = "HOST_XDG_DATA_HOME";
 const DESKTOP_VARIABLE: &str = "XDG_CURRENT_DESKTOP";
+const LAUNCH_VARIABLES: [&str; 2] = ["XDG_ACTIVATION_TOKEN", "DESKTOP_STARTUP_ID"];
+const INITIAL_ENVIRONMENT: &str = "/proc/self/environ";
 const APP_DATA_FOLDER: &str = ".var";
 const DIRECTORY_MIME_TYPE: &str = "inode/directory";
 const MIME_FILES: [&str; 2] = [
@@ -69,6 +74,26 @@ pub fn host_metadata_variables() -> Option<[(&'static str, PathBuf); 2]> {
         (OWN_DATA_VARIABLE, glib::user_data_dir()),
         (DATA_VARIABLE, host_data_home()),
     ])
+}
+
+pub fn launch_variables_in(environment: &[u8]) -> Vec<(&'static str, OsString)> {
+    LAUNCH_VARIABLES
+        .into_iter()
+        .filter_map(|name| {
+            let value = environment.split(|byte| *byte == 0).find_map(|entry| {
+                entry
+                    .strip_prefix(name.as_bytes())
+                    .and_then(|rest| rest.strip_prefix(b"="))
+            })?;
+            (!value.is_empty()).then(|| (name, OsStr::from_bytes(value).to_os_string()))
+        })
+        .collect()
+}
+
+pub fn launch_variables() -> Vec<(&'static str, OsString)> {
+    fs::read(INITIAL_ENVIRONMENT)
+        .map(|environment| launch_variables_in(&environment))
+        .unwrap_or_default()
 }
 
 fn known_file_manager(desktop_file: &str) -> Option<FileManager> {

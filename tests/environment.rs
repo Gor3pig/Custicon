@@ -1,12 +1,13 @@
 mod support;
 
 use std::fs;
+use std::os::unix::ffi::OsStrExt;
 use std::path::Path;
 use std::process::Command;
 
 use custicon::environment::{
     Desktop, FileManager, data_home, default_file_manager, grants_home_access, host_data_home,
-    host_metadata_variables,
+    host_metadata_variables, launch_variables, launch_variables_in,
 };
 use custicon::registry::Backend::{self, Directory, Gvfs};
 use custicon::themes::configured_theme;
@@ -190,5 +191,59 @@ fn the_data_folders_follow_the_variables() -> TestResult {
         let text = String::from_utf8_lossy(&output.stdout);
         assert!(output.status.success(), "{text}");
     }
+    Ok(())
+}
+
+const TOKEN: &str = "XDG_ACTIVATION_TOKEN";
+const IDENTIFIER: &str = "DESKTOP_STARTUP_ID";
+
+type Found = &'static [(&'static str, &'static [u8])];
+
+#[test]
+fn the_launch_variables_are_found_in_the_initial_environment() {
+    let cases: [(&[u8], Found); 7] = [
+        (b"", &[]),
+        (b"HOME=/home\0PATH=/bin\0", &[]),
+        (
+            b"HOME=/home\0DESKTOP_STARTUP_ID=id\0XDG_ACTIVATION_TOKEN=a=b\0",
+            &[(TOKEN, b"a=b"), (IDENTIFIER, b"id")],
+        ),
+        (b"XDG_ACTIVATION_TOKEN=last", &[(TOKEN, b"last")]),
+        (b"XDG_ACTIVATION_TOKEN=\0DESKTOP_STARTUP_ID\0", &[]),
+        (
+            b"XDG_ACTIVATION_TOKEN_OLD=x\0MY_XDG_ACTIVATION_TOKEN=y\0",
+            &[],
+        ),
+        (b"DESKTOP_STARTUP_ID=\xff\0", &[(IDENTIFIER, b"\xff")]),
+    ];
+    for (environment, expected) in cases {
+        let found = launch_variables_in(environment);
+        let found: Vec<(&str, &[u8])> = found
+            .iter()
+            .map(|(name, value)| (*name, value.as_bytes()))
+            .collect();
+        assert_eq!(found, expected, "{}", environment.escape_ascii());
+    }
+}
+
+const LAUNCHED: &str = "CUSTICON_LAUNCH_WORKER";
+
+#[test]
+fn the_launch_variables_survive_the_toolkit() -> TestResult {
+    if std::env::var_os(LAUNCHED).is_some() {
+        assert_eq!(gtk::major_version(), 4);
+        assert_eq!(std::env::var_os(TOKEN), None);
+        let expected = [(TOKEN, "token".into()), (IDENTIFIER, "id".into())];
+        assert_eq!(launch_variables(), expected);
+        return Ok(());
+    }
+    let output = Command::new(std::env::current_exe()?)
+        .args(["--exact", "the_launch_variables_survive_the_toolkit"])
+        .env(LAUNCHED, "1")
+        .env(TOKEN, "token")
+        .env(IDENTIFIER, "id")
+        .output()?;
+    let text = String::from_utf8_lossy(&output.stdout);
+    assert!(output.status.success(), "{text}");
     Ok(())
 }

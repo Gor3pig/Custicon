@@ -14,6 +14,7 @@ fn share_host_metadata() {
         Ok(program) => Command::new(program)
             .args(std::env::args_os().skip(1))
             .envs(variables)
+            .envs(environment::launch_variables())
             .exec(),
         Err(error) => error,
     };
