@@ -75,6 +75,12 @@ fn themes_are_searched_cached_and_refreshed() -> TestResult {
     assert_eq!(cache.get("Absent")?.folder_file()?, icon(&base, "folder"));
     assert_eq!(cache.get("Absent")?.name(), "Absent");
 
+    make_theme(root, "Left", "Right", &[])?;
+    make_theme(root, "Right", "Left", &["star-symbolic"])?;
+    let circular = cache.get("Left")?;
+    assert!(circular.folder_file().is_err());
+    assert!(circular.glyph_file("star-symbolic").is_ok());
+
     fs::write(empty.join("index.theme"), "broken")?;
     cache.clear();
     let _ = cache.get("Empty")?.folder_file();
