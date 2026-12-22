@@ -205,8 +205,8 @@ impl Picker {
         let dialog = adw::Dialog::builder()
             .title(gettext("Choose a Pictogram"))
             .content_width(780)
-            .content_height(640)
             .width_request(330)
+            .content_height(640)
             .height_request(300)
             .build();
         let (header, choose_button) =
@@ -253,11 +253,13 @@ impl Picker {
                 .model(&selection)
                 .min_columns(4)
                 .max_columns(12)
+                .tab_behavior(gtk::ListTabBehavior::Item)
                 .build(),
             model,
             selection,
             list: gtk::ListBox::builder()
                 .selection_mode(gtk::SelectionMode::Single)
+                .tab_behavior(gtk::ListTabBehavior::Item)
                 .css_classes(["navigation-sidebar"])
                 .build(),
             collections: collections(&request, !suggestions.is_empty(), language),

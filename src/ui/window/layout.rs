@@ -21,7 +21,7 @@ use crate::ui::widgets::{
 pub(super) const EMPTY_PAGE: &str = "empty";
 pub(super) const MAIN_PAGE: &str = "main";
 
-const NARROW_CONDITION: &str = "max-width: 640sp";
+const NARROW_CONDITION: &str = "max-width: 720sp";
 const PROGRESS_MARGIN: i32 = 9;
 const THEME_ITEM: &str = "theme";
 
@@ -215,6 +215,7 @@ impl Layout {
             bar,
             list: gtk::ListBox::builder()
                 .selection_mode(gtk::SelectionMode::Single)
+                .tab_behavior(gtk::ListTabBehavior::Item)
                 .css_classes(["navigation-sidebar"])
                 .build(),
             search_bar: gtk::SearchBar::builder().child(&search_entry).build(),
@@ -228,7 +229,9 @@ impl Layout {
             notice: Cell::new(None),
             progress: gtk::Revealer::new(),
             settle_button: with_classes(gtk::Button::new(), &["suggested-action"]),
-            progress_label: gtk::Label::new(None),
+            progress_label: gtk::Label::builder()
+                .ellipsize(gtk::pango::EllipsizeMode::End)
+                .build(),
             progress_bar: gtk::ProgressBar::builder()
                 .hexpand(true)
                 .valign(gtk::Align::Center)
@@ -264,6 +267,10 @@ impl Layout {
         running.append(&adw::Spinner::new());
         running.append(&self.progress_label);
         running.append(&self.progress_bar);
+        self.progress_bar
+            .update_relation(&[gtk::accessible::Relation::LabelledBy(&[self
+                .progress_label
+                .upcast_ref()])]);
         self.progress.set_child(Some(&running));
         let page = vertical(0);
         page.append(&self.banner);

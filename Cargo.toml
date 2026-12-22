@@ -24,7 +24,7 @@ cairo-rs = { version = "0.22", default-features = false, features = ["png"] }
 encoding_rs = "0.8"
 gettext-rs = { version = "0.9", features = ["gettext-system"] }
 gio = "0.22"
-gtk = { package = "gtk4", version = "0.11", features = ["v4_14"] }
+gtk = { package = "gtk4", version = "0.11", features = ["v4_18"] }
 icu_normalizer = "2.4"
 icu_properties = "2.4"
 libc = "0.2"
