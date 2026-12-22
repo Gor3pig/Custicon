@@ -25,12 +25,16 @@ fn a_document_is_replaced_as_a_whole() -> TestResult {
     assert!(fs::symlink_metadata(&link)?.is_symlink());
     assert_eq!(fs::metadata(&file)?.permissions().mode() & 0o777, 0o640);
     fs::set_permissions(&folder, Permissions::from_mode(0o500))?;
+    let is_root = fs::File::create(folder.join("probe")).is_ok();
     let direct = replace_document(&file, b"third");
     let absent = replace_document(&folder.join("new.json"), b"new");
     fs::set_permissions(&folder, Permissions::from_mode(0o700))?;
     direct?;
-    assert!(absent.is_err());
     assert_eq!(fs::read(&file)?, b"third");
+    if is_root {
+        return Ok(());
+    }
+    assert!(absent.is_err());
     fs::set_permissions(&file, Permissions::from_mode(0o400))?;
     assert!(replace_document(&file, b"fourth").is_err());
     assert_eq!(fs::read(&file)?, b"third");
