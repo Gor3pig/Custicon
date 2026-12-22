@@ -21,16 +21,20 @@ encoding_rs = "0.8"
 gio = "0.22"
 librsvg = "=2.63.5"
 roxmltree = "0.21"
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 thiserror = "2"
 
 [dev-dependencies]
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 proptest = { version = "1", default-features = false, features = ["std"] }
-serde_json = { version = "1", features = ["float_roundtrip"] }
 sha2 = "0.10"
 
 [[bench]]
 name = "icons"
+harness = false
+
+[[bench]]
+name = "registry"
 harness = false
 
 [lints.rust]

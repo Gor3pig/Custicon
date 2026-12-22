@@ -1,0 +1,97 @@
+use std::ffi::OsString;
+use std::fs::{self, File, OpenOptions, TryLockError};
+use std::io::{self, ErrorKind, Write};
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::thread;
+use std::time::{Duration, Instant};
+
+pub const TEMPORARY_SUFFIX: &str = ".tmp";
+
+const MAX_NAME_ATTEMPTS: u32 = 1000;
+const LOCK_RETRY_DELAY: Duration = Duration::from_millis(1);
+const NO_LOCKS_AVAILABLE: i32 = 37;
+
+static COUNTER: AtomicU32 = AtomicU32::new(0);
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Durability {
+    Flushed,
+    Relaxed,
+}
+
+fn create_temporary(target: &Path) -> io::Result<(PathBuf, File)> {
+    let name = target
+        .file_name()
+        .ok_or_else(|| io::Error::from(ErrorKind::InvalidInput))?;
+    for _ in 0..MAX_NAME_ATTEMPTS {
+        let number = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let mut unique = OsString::from(name);
+        unique.push(format!(
+            ".{}-{number}{TEMPORARY_SUFFIX}",
+            std::process::id()
+        ));
+        let path = target.with_file_name(unique);
+        match OpenOptions::new().write(true).create_new(true).open(&path) {
+            Ok(file) => return Ok((path, file)),
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Err(ErrorKind::AlreadyExists.into())
+}
+
+pub fn write(target: &Path, data: &[u8], durability: Durability) -> io::Result<()> {
+    if let Some(parent) = target.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let (temporary, mut file) = create_temporary(target)?;
+    let result = file
+        .write_all(data)
+        .and_then(|()| match durability {
+            Durability::Flushed => file.sync_all(),
+            Durability::Relaxed => Ok(()),
+        })
+        .and_then(|()| fs::rename(&temporary, target));
+    if result.is_err() {
+        let _ = fs::remove_file(&temporary);
+    }
+    result
+}
+
+#[derive(Debug)]
+pub struct FileLock {
+    _file: Option<File>,
+}
+
+impl FileLock {
+    pub fn acquire(path: &Path, patience: Duration) -> io::Result<Self> {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent)?;
+        }
+        let file = OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(path)?;
+        let started = Instant::now();
+        loop {
+            match file.try_lock() {
+                Ok(()) => return Ok(Self { _file: Some(file) }),
+                Err(TryLockError::WouldBlock) if started.elapsed() >= patience => {
+                    return Err(ErrorKind::TimedOut.into());
+                }
+                Err(TryLockError::WouldBlock) => thread::sleep(LOCK_RETRY_DELAY),
+                Err(TryLockError::Error(error)) if error.kind() == ErrorKind::Interrupted => {}
+                Err(TryLockError::Error(error)) if locks_are_unsupported(&error) => {
+                    return Ok(Self { _file: None });
+                }
+                Err(TryLockError::Error(error)) => return Err(error),
+            }
+        }
+    }
+}
+
+fn locks_are_unsupported(error: &io::Error) -> bool {
+    error.kind() == ErrorKind::Unsupported || error.raw_os_error() == Some(NO_LOCKS_AVAILABLE)
+}
