@@ -11,6 +11,11 @@ pub fn py_split_whitespace(text: &str) -> impl Iterator<Item = &str> {
 }
 
 pub fn format_g10(value: f64) -> String {
+    format_g(value, 10)
+}
+
+pub fn format_g(value: f64, digits: usize) -> String {
+    let last = digits.saturating_sub(1);
     if value.is_nan() {
         return "nan".to_owned();
     }
@@ -20,18 +25,19 @@ pub fn format_g10(value: f64) -> String {
     if value == 0.0 {
         return if value.is_sign_negative() { "-0" } else { "0" }.to_owned();
     }
-    let scientific = format!("{value:.9e}");
+    let scientific = format!("{value:.last$e}");
     let Some((mantissa, exponent_text)) = scientific.split_once('e') else {
         return scientific;
     };
     let Ok(exponent) = exponent_text.parse::<i32>() else {
         return scientific;
     };
-    if !(-4..10).contains(&exponent) {
+    let precision = i32::try_from(last).unwrap_or(i32::MAX);
+    if !(-4..=precision).contains(&exponent) {
         let sign = if exponent < 0 { '-' } else { '+' };
         return format!("{}e{sign}{:02}", trim_fraction(mantissa), exponent.abs());
     }
-    let decimals = usize::try_from(9 - exponent).unwrap_or(0);
+    let decimals = usize::try_from(precision - exponent).unwrap_or(0);
     trim_fraction(&format!("{value:.decimals$}")).to_owned()
 }
 

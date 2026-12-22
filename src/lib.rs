@@ -1,14 +1,18 @@
 #![deny(unsafe_code)]
 
 pub mod atomic;
+pub mod backup;
 pub mod color;
 pub mod compose;
 pub mod css;
+pub mod customsets;
 pub mod dotdirectory;
 pub mod environment;
 pub mod error;
+pub mod iconsets;
 pub mod inifile;
 pub mod input;
+pub mod keywords;
 pub mod layout;
 pub mod metadata;
 pub mod numfmt;
@@ -17,6 +21,9 @@ pub mod preferences;
 pub mod registry;
 pub mod render;
 pub mod store;
+pub mod suggestions;
+pub mod textglyph;
+pub mod textutil;
 pub mod themes;
 pub mod uri;
 pub mod xmldecl;

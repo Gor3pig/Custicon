@@ -20,7 +20,12 @@ cairo-rs = { version = "0.22", default-features = false, features = ["png"] }
 encoding_rs = "0.8"
 gio = "0.22"
 gtk = { package = "gtk4", version = "0.11" }
+icu_normalizer = "2.4"
+icu_properties = "2.4"
+libc = "0.2"
 librsvg = "=2.63.5"
+pango = "0.22"
+pangocairo = "0.22"
 roxmltree = "0.21"
 serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
 thiserror = "2"
@@ -29,6 +34,10 @@ thiserror = "2"
 criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
 proptest = { version = "1", default-features = false, features = ["std"] }
 sha2 = "0.10"
+
+[[bench]]
+name = "catalog"
+harness = false
 
 [[bench]]
 name = "icons"

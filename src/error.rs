@@ -31,6 +31,10 @@ impl CusticonError {
         Self::Store(message.to_string())
     }
 
+    pub fn icon_set(message: impl fmt::Display) -> Self {
+        Self::IconSet(message.to_string())
+    }
+
     pub fn metadata(message: impl fmt::Display) -> Self {
         Self::Metadata(message.to_string())
     }
