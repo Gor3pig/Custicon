@@ -48,6 +48,10 @@ impl Cache {
     }
 }
 
+pub fn clear_cache() {
+    CACHE.with_borrow_mut(|cache| cache.textures.clear());
+}
+
 pub fn hex_of(color: &gdk::RGBA) -> String {
     let channels = (color.red(), color.green(), color.blue());
     format_hex((

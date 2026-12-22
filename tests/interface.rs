@@ -12,6 +12,7 @@ use adw::prelude::*;
 use custicon::app::{App, error_window};
 use custicon::environment::Desktop;
 use custicon::error::CusticonError;
+use custicon::iconsets::Rank;
 use custicon::metadata::{read_custom_icon, write_custom_icon};
 use custicon::preferences::ColorScheme;
 use custicon::registry::{Backend, Entry};
@@ -23,6 +24,7 @@ use custicon::ui::colorpicker::ColorPicker;
 use custicon::ui::draft::{ColorMode, Draft};
 use custicon::ui::palette::Swatch;
 use custicon::ui::picker::Picker;
+use custicon::ui::symbolic::SymbolicSvg;
 use custicon::ui::window::{MainWindow, Pictogram};
 use gtk::{gio, glib};
 use support::TestResult;
@@ -280,6 +282,14 @@ fn a_folder_is_added_applied_removed_and_restored(app: &adw::Application) -> Tes
     assert_eq!(read_custom_icon(&folder)?, Some(mark));
     assert_eq!(stage.names(), ["Music"]);
 
+    stage.main.confirm_remove();
+    stage.answer("Remove")?;
+    stage.main.add_folder(&folder);
+    stage.click("Undo")?;
+    assert_eq!(stage.names(), ["Music"]);
+    let restored = stage.draft()?.glyph_name;
+    assert_eq!(restored.as_deref(), Some("star-symbolic"));
+
     let other = stage.folder("Later")?;
     stage.main.add_folder(&other);
     assert_eq!(stage.names(), ["Later", "Music"]);
@@ -443,6 +453,18 @@ fn several_folders_are_handled_together(app: &adw::Application) -> TestResult {
     stage.click("Undo")?;
     assert_eq!(stage.names(), ["One", "Three", "Two"]);
 
+    let four = stage.folder("Four")?;
+    stage.main.add_folder(&four);
+    toggle.set_active(true);
+    check("One")?.set_active(true);
+    editor.show(stage.draft()?.with_glyph_name("star-symbolic"));
+    editor.apply_button.emit_clicked();
+    assert_eq!(stage.names(), ["Four", "One", "Three", "Two"]);
+    assert!(!stage.main.has_unsaved_changes());
+    stage.service.reset(&four)?;
+    fs::remove_dir(&four)?;
+    stage.main.refresh_if_idle();
+
     fs::remove_dir(stage.key("Two"))?;
     stage.act("win.reset-all", None)?;
     stage.answer("Remove All")?;
@@ -600,9 +622,32 @@ fn pictograms_are_searched_and_chosen(app: &adw::Application) -> TestResult {
     assert!(picker.favorite_button.is_active());
     picker.favorite_button.set_active(false);
     assert!(stage.service.picker_memory().favorites.is_empty());
-    picker.choose_button.emit_clicked();
+    let shows = |text: &str| {
+        let widgets = descendants(picker.dialog.upcast_ref()).into_iter();
+        let mut labels = widgets.filter_map(|widget| widget.downcast::<gtk::Label>().ok());
+        labels.any(|label| label.text() == text)
+    };
+    picker.pick("phosphor:heart");
+    assert!(shows("heart") && !shows("heart (Phosphor)"));
+    picker.pick("emoji:cat");
+    let grid = descendants(picker.dialog.upcast_ref()).into_iter();
+    let mut grids = grid.filter_map(|widget| widget.downcast::<gtk::GridView>().ok());
+    let grid = grids.next().ok_or("no grid")?;
+    let phosphor = stage
+        .service
+        .icon_sets()
+        .search("phosphor", "", 9999, Rank::Tag);
+    let heart = phosphor.iter().position(|name| name == "phosphor:heart");
+    let heart = u32::try_from(heart.ok_or("no heart")?)?;
+    let selection = grid.model().ok_or("no model")?;
+    assert!(!selection.is_selected(heart));
+    selection.select_item(heart, true);
+    assert!(shows("heart"));
+    picker.pick("emoji:cat");
+    grid.emit_by_name::<()>("activate", &[&heart]);
     stage.settle();
     assert_eq!(stage.draft()?.glyph_name.as_deref(), Some("phosphor:heart"));
+    drop((grid, selection));
     assert_eq!(stage.service.picker_memory().recent, ["phosphor:heart"]);
     let weak = Rc::downgrade(&picker);
     drop(picker);
@@ -616,6 +661,15 @@ fn pictograms_are_searched_and_chosen(app: &adw::Application) -> TestResult {
     assert_eq!(draft.badge_glyph.as_deref(), Some("emoji:cat"));
     assert!(draft.badge_on && draft.glyph_name.as_deref() == Some("phosphor:heart"));
     Ok(())
+}
+
+fn drawing(path: &Path) -> Result<Vec<u8>, Failure> {
+    let snapshot = gtk::Snapshot::new();
+    SymbolicSvg::new(path, 32).snapshot(&snapshot, 32.0, 32.0);
+    let node = snapshot.to_node().ok_or("nothing drawn")?;
+    let node = node.downcast::<gtk::gsk::TextureNode>();
+    let texture = node.map_err(|_| "not a texture")?.texture();
+    Ok(texture.save_to_png_bytes().to_vec())
 }
 
 fn personal_sets_are_managed(app: &adw::Application) -> TestResult {
@@ -632,13 +686,19 @@ fn personal_sets_are_managed(app: &adw::Application) -> TestResult {
     let sets = stage.main.sets.borrow().upgrade().ok_or("no dialog")?;
     assert!(stage.sees_text("No custom set yet"));
     sets.import(source.clone(), "Mine".to_owned());
-    sets.import(source, "Refused while busy".to_owned());
+    sets.import(source.clone(), "Refused while busy".to_owned());
     assert!(stage.sees_text("“Mine” Is Ready"));
     assert!(stage.sees_text("2 icons added, 1 ignored"));
     stage.answer("Close")?;
     assert_eq!(stage.service.custom_sets().len(), 1);
     sets.expand_all();
     assert!(stage.sees_text("red-car") && stage.sees_text("blue-boat"));
+    let red_car = stage.service.store().sets_dir().join("mine/red-car.svg");
+    let before = drawing(&red_car)?;
+    fs::copy(source.join("blue-boat.svg"), source.join("red-car.svg"))?;
+    sets.import(source, "Mine".to_owned());
+    until(|| (drawing(&red_car).ok()? != before).then_some(())).ok_or("old drawing")?;
+    stage.answer("Close")?;
     stage
         .main
         .editor

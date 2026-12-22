@@ -303,6 +303,9 @@ impl MainWindow {
 
     fn rebuild_rows(self: &Rc<Self>) {
         let items = self.customized();
+        if items.iter().any(|item| self.is_pending(&item.entry.folder)) {
+            self.pending.replace(None);
+        }
         let pending = self.pending.borrow().clone();
         let signature = Signature {
             pending: pending

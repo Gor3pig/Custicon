@@ -361,6 +361,9 @@ impl Picker {
             self,
             move |_, position| {
                 this.selection.set_selected(position);
+                if let Some(name) = this.name_at(position) {
+                    this.set_selected(Some(&name));
+                }
                 this.choose();
             }
         ));
@@ -416,7 +419,8 @@ impl Picker {
     }
 
     fn label_of(&self, name: &str) -> String {
-        self.request.sets.display_name(name, self.language)
+        let icon_set = self.request.sets.for_name(name);
+        icon_set.map_or_else(|| name.to_owned(), |set| set.label(name, self.language))
     }
 
     fn paintable(&self, name: &str, size: i32) -> Option<gdk::Paintable> {
@@ -576,6 +580,8 @@ impl Picker {
             self.selection.set_selected(position);
             self.grid
                 .scroll_to(position, gtk::ListScrollFlags::NONE, None);
+        } else {
+            self.selection.set_selected(gtk::INVALID_LIST_POSITION);
         }
     }
 

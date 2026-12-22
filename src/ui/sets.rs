@@ -17,7 +17,7 @@ use crate::service::Service;
 use crate::textutil::normalize_text;
 use crate::ui::dialogs::{Question, alert, alert_error};
 use crate::ui::format::folder_name;
-use crate::ui::symbolic::SymbolicSvg;
+use crate::ui::symbolic::{SymbolicSvg, clear_cache};
 use crate::ui::widgets::{
     horizontal, keep_until_closed, set_margins, vertical, vertical_scroll, with_classes,
     wrapped_label,
@@ -596,6 +596,7 @@ impl SetsDialog {
                 Err(CusticonError::icon_set("the import stopped unexpectedly"))
             });
             service.refresh_sets();
+            clear_cache();
             this.busy.set(false);
             this.add_button
                 .set_label(&gettext("Add a Set from a Folder…"));
