@@ -1,7 +1,9 @@
 use std::collections::HashMap;
 
 use crate::error::{CusticonError, Result};
+use crate::layout::MAX_SVG_DEPTH;
 use crate::xmldecl::decode_document;
+use crate::xmllimits::check_expansion;
 
 pub const SVG_NS: &str = "http://www.w3.org/2000/svg";
 pub const XLINK_NS: &str = "http://www.w3.org/1999/xlink";
@@ -128,27 +130,23 @@ impl Element {
     }
 }
 
-pub fn max_depth_exceeds(root: &Element, limit: usize) -> bool {
-    let mut stack = vec![(root, 1_usize)];
-    while let Some((element, depth)) = stack.pop() {
-        if depth > limit {
-            return true;
-        }
-        stack.extend(element.children.iter().map(|child| (child, depth + 1)));
-    }
-    false
+fn namespace_of(namespace: Option<&str>) -> Option<String> {
+    namespace.filter(|uri| !uri.is_empty()).map(str::to_owned)
 }
 
-fn convert_node(node: roxmltree::Node<'_, '_>) -> Element {
+fn convert_node(node: roxmltree::Node<'_, '_>, depth: usize) -> Result<Element> {
+    if depth > MAX_SVG_DEPTH {
+        return Err(CusticonError::invalid_icon("SVG is nested too deeply"));
+    }
     let tag = node.tag_name();
     let mut element = Element::new(Name {
-        namespace: tag.namespace().map(str::to_owned),
+        namespace: namespace_of(tag.namespace()),
         local: tag.name().to_owned(),
     });
     for attribute in node.attributes() {
         element.attributes.push((
             Name {
-                namespace: attribute.namespace().map(str::to_owned),
+                namespace: namespace_of(attribute.namespace()),
                 local: attribute.name().to_owned(),
             },
             attribute.value().to_owned(),
@@ -156,7 +154,7 @@ fn convert_node(node: roxmltree::Node<'_, '_>) -> Element {
     }
     for child in node.children() {
         if child.is_element() {
-            element.children.push(convert_node(child));
+            element.children.push(convert_node(child, depth + 1)?);
         } else if child.is_text() {
             let text = child.text().unwrap_or_default();
             match element.children.last_mut() {
@@ -165,11 +163,12 @@ fn convert_node(node: roxmltree::Node<'_, '_>) -> Element {
             }
         }
     }
-    element
+    Ok(element)
 }
 
 pub fn parse(data: &[u8]) -> Result<Element> {
     let text = decode_document(data)?;
+    check_expansion(&text)?;
     let options = roxmltree::ParsingOptions {
         allow_dtd: true,
         nodes_limit: 1_000_000,
@@ -177,7 +176,7 @@ pub fn parse(data: &[u8]) -> Result<Element> {
     };
     let document = roxmltree::Document::parse_with_options(&text, options)
         .map_err(CusticonError::invalid_icon)?;
-    Ok(convert_node(document.root_element()))
+    convert_node(document.root_element(), 1)
 }
 
 fn escape_text(text: &str, output: &mut String) {

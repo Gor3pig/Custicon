@@ -7,15 +7,17 @@ use base64::engine::general_purpose::STANDARD;
 use base64::engine::{DecodePaddingMode, GeneralPurpose, GeneralPurposeConfig};
 
 use crate::color::{hls_to_rgb, is_hex_color, parse_hex, rgb_to_hls, rounded_byte};
-use crate::css::{is_no_paint, recolor_style, retint_hex_colors, strip_css, strip_external_urls};
+use crate::css::{
+    is_no_paint, recolor_style, retint_hex_colors, reveal_escapes, strip_css, strip_external_urls,
+};
 use crate::error::{CusticonError, Result};
 use crate::input::{check_svg_bytes, is_png, png_size, read_icon_bytes};
 use crate::layout::{
-    FACE_X, FACE_Y, GLYPH_SIZE, MAX_COORDINATE, MAX_STYLE_OFFSET, MAX_STYLE_SIZE, MAX_SVG_DEPTH,
-    MIN_DIMENSION, OUTPUT_SIZE,
+    FACE_X, FACE_Y, GLYPH_SIZE, MAX_COORDINATE, MAX_STYLE_OFFSET, MAX_STYLE_SIZE, MIN_DIMENSION,
+    OUTPUT_SIZE,
 };
 use crate::numfmt::{format_g10, parse_py_float, py_split_whitespace, py_strip, python_repr};
-use crate::xmltree::{Element, Name, XML_NS, max_depth_exceeds, parse, serialize};
+use crate::xmltree::{Element, Name, XML_NS, parse, serialize};
 
 const XML_HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
 const FORBIDDEN_TAGS: [&str; 2] = ["script", "foreignObject"];
@@ -105,9 +107,6 @@ fn parse_svg(data: &[u8]) -> Result<Element> {
     let root = parse(data)?;
     if root.name != Name::svg("svg") {
         return Err(CusticonError::invalid_icon("not an SVG document"));
-    }
-    if max_depth_exceeds(&root, MAX_SVG_DEPTH) {
-        return Err(CusticonError::invalid_icon("SVG is nested too deeply"));
     }
     Ok(root)
 }
@@ -264,7 +263,14 @@ fn raster_root(data: &[u8]) -> Result<Element> {
 }
 
 fn is_forbidden(element: &Element) -> bool {
-    FORBIDDEN_TAGS.contains(&element.name.local.as_str())
+    let name = element.name.local.as_str();
+    let is_animation = name == "set" || name.starts_with("animate");
+    let targets_reference = || {
+        element
+            .get_plain("attributeName")
+            .is_some_and(|target| target.trim().ends_with("href"))
+    };
+    FORBIDDEN_TAGS.contains(&name) || (is_animation && targets_reference())
 }
 
 fn sanitize(root: &mut Element) {
@@ -277,17 +283,22 @@ fn sanitize(root: &mut Element) {
                 && !SAFE_REFERENCES
                     .iter()
                     .any(|prefix| value.starts_with(prefix));
-            if key == xml_base || unsafe_reference {
+            let is_handler = key.namespace.is_none() && key.local.starts_with("on");
+            if key == xml_base || unsafe_reference || is_handler {
                 continue;
             }
-            if value.to_lowercase().contains("url(") {
-                kept.push((key, strip_external_urls(&value)));
+            let revealed = reveal_escapes(&value);
+            if revealed.to_lowercase().contains("url(") {
+                kept.push((key, strip_external_urls(&revealed)));
             } else {
                 kept.push((key, value));
             }
         }
         element.attributes = kept;
-        if element.name.local == "style" && !element.text.is_empty() {
+        if element.name.local == "style" {
+            for child in element.children.drain(..) {
+                element.text.push_str(&child.tail);
+            }
             element.text = strip_css(&element.text);
         }
     });

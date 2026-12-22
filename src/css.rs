@@ -1,6 +1,9 @@
+use std::borrow::Cow;
+
 use crate::color::{hls_to_rgb, rgb_to_hls, rounded_byte};
 use crate::numfmt::{is_py_space, py_strip};
 
+const MAX_ESCAPE_DIGITS: usize = 6;
 const NO_PAINT: [&str; 2] = ["none", "transparent"];
 const PAINT_PROPERTIES: [&str; 2] = ["fill", "stroke"];
 
@@ -36,44 +39,76 @@ fn safe_reference_follows(text: &str) -> bool {
     quoted || starts_with_safe_reference(text)
 }
 
-fn external_url_end(text: &str, from: usize) -> Option<usize> {
-    let mut positions = vec![from];
-    for (offset, character) in text.get(from..)?.char_indices() {
-        if !is_py_space(character) {
-            break;
-        }
-        positions.push(from + offset + character.len_utf8());
-    }
-    for position in positions.into_iter().rev() {
-        let rest = text.get(position..)?;
-        if !safe_reference_follows(rest) {
-            return rest.find(')').map(|close| position + close + 1);
-        }
-    }
-    None
-}
-
 pub fn strip_external_urls(text: &str) -> String {
     let bytes = text.as_bytes();
     let mut output = String::with_capacity(text.len());
     let mut copied = 0;
     let mut index = 0;
     while let Some(start) = find_ignoring_case(bytes, b"url(", index) {
-        match external_url_end(text, start + 4) {
-            Some(end) => {
-                output.push_str(&text[copied..start]);
-                output.push_str("none");
-                copied = end;
-                index = end;
-            }
-            None => index = start + 1,
+        let rest = &text[start + 4..];
+        index = start + 4;
+        if safe_reference_follows(rest) {
+            continue;
         }
+        let Some(close) = rest.find(')') else {
+            break;
+        };
+        output.push_str(&text[copied..start]);
+        output.push_str("none");
+        copied = start + 4 + close + 1;
+        index = copied;
     }
     output.push_str(&text[copied..]);
     output
 }
 
+fn without_letter_escapes(text: &str) -> String {
+    let mut output = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(position) = rest.find('\\') {
+        let (before, escape) = rest.split_at(position);
+        output.push_str(before);
+        let body = &escape[1..];
+        let digits = body
+            .bytes()
+            .take(MAX_ESCAPE_DIGITS)
+            .take_while(u8::is_ascii_hexdigit)
+            .count();
+        let (letter, length) = if digits == 0 {
+            (body.chars().next(), 1)
+        } else {
+            let code = u32::from_str_radix(&body[..digits], 16).ok();
+            let spaced = body[digits..].starts_with([' ', '\t', '\n', '\r', '\u{c}']);
+            (code.and_then(char::from_u32), digits + usize::from(spaced))
+        };
+        match letter.filter(char::is_ascii_alphabetic) {
+            Some(letter) => {
+                output.push(letter);
+                rest = &body[length..];
+            }
+            None => {
+                output.push('\\');
+                rest = body;
+            }
+        }
+    }
+    output.push_str(rest);
+    output
+}
+
+pub fn reveal_escapes(text: &str) -> Cow<'_, str> {
+    if text.contains('\\') {
+        let plain = without_letter_escapes(text);
+        let lowered = plain.to_ascii_lowercase();
+        if lowered.contains("url(") || lowered.contains("@import") {
+            return Cow::Owned(plain);
+        }
+    }
+    Cow::Borrowed(text)
+}
+
 pub fn strip_css(text: &str) -> String {
+    let text = &*reveal_escapes(text);
     let bytes = text.as_bytes();
     let mut output = String::with_capacity(text.len());
     let mut copied = 0;

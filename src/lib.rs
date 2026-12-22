@@ -39,6 +39,7 @@ pub mod themes;
 pub mod ui;
 pub mod uri;
 pub mod xmldecl;
+pub mod xmllimits;
 pub mod xmltree;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");

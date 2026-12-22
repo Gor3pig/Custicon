@@ -124,6 +124,9 @@ pub fn decode_document(data: &[u8]) -> Result<String> {
     if data.starts_with(b"<\0") {
         return decode_utf16(data, ByteOrder::Little);
     }
+    if data.starts_with(b"\0<") {
+        return decode_utf16(data, ByteOrder::Big);
+    }
     let bytes = data.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(data);
     let head_length = bytes
         .windows(2)
