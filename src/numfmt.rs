@@ -1,13 +1,13 @@
-pub fn is_py_space(character: char) -> bool {
+pub fn is_blank(character: char) -> bool {
     character.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&character)
 }
 
-pub fn py_strip(text: &str) -> &str {
-    text.trim_matches(is_py_space)
+pub fn trimmed(text: &str) -> &str {
+    text.trim_matches(is_blank)
 }
 
-pub fn py_split_whitespace(text: &str) -> impl Iterator<Item = &str> {
-    text.split(is_py_space).filter(|part| !part.is_empty())
+pub fn split_words(text: &str) -> impl Iterator<Item = &str> {
+    text.split(is_blank).filter(|part| !part.is_empty())
 }
 
 pub fn format_g10(value: f64) -> String {
@@ -49,8 +49,8 @@ fn trim_fraction(text: &str) -> &str {
     }
 }
 
-pub fn parse_py_float(text: &str) -> Option<f64> {
-    let stripped = py_strip(text);
+pub fn parse_number(text: &str) -> Option<f64> {
+    let stripped = trimmed(text);
     if stripped.contains('_') {
         let characters: Vec<char> = stripped.chars().collect();
         for (index, character) in characters.iter().enumerate() {
@@ -69,7 +69,7 @@ pub fn parse_py_float(text: &str) -> Option<f64> {
     stripped.parse().ok()
 }
 
-pub fn python_repr(text: &str) -> String {
+pub fn quoted_text(text: &str) -> String {
     let quote = if text.contains('\'') && !text.contains('"') {
         '"'
     } else {
@@ -88,12 +88,7 @@ pub fn python_repr(text: &str) -> String {
                 result.push(other);
             }
             other if other.is_control() => {
-                let code = u32::from(other);
-                if code <= 0xff {
-                    result.push_str(&format!("\\x{code:02x}"));
-                } else {
-                    result.push_str(&format!("\\u{code:04x}"));
-                }
+                result.push_str(&format!("\\x{:02x}", u32::from(other)));
             }
             other => result.push(other),
         }

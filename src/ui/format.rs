@@ -3,7 +3,7 @@ use std::path::{Path, PathBuf};
 use gtk::glib;
 
 use crate::i18n::{fill, gettext, localized_number};
-use crate::numfmt::parse_py_float;
+use crate::numfmt::parse_number;
 
 const PERCENT: f64 = 100.0;
 
@@ -47,7 +47,7 @@ pub fn parse_percent(text: &str) -> Option<f64> {
         .filter(|character| !matches!(character, '%' | '\u{a0}' | '\u{202f}' | ' '))
         .map(|character| if character == ',' { '.' } else { character })
         .collect();
-    parse_py_float(&cleaned).filter(|value| value.is_finite())
+    parse_number(&cleaned).filter(|value| value.is_finite())
 }
 
 pub fn to_percent(value: f64) -> f64 {

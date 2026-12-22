@@ -728,10 +728,24 @@ fn styles_and_backups_are_kept(app: &adw::Application) -> TestResult {
     editor.folder_tint_palette.choose(Swatch::Color("#9141ac"));
     let mut appearance = stage.draft()?.appearance();
     stage.service.save_style("Purple", &appearance)?;
+    let exported = stage.root.join("styles.json");
+    stage.main.export_styles_to(&exported);
+    assert!(stage.notified("1 style exported."));
+    stage
+        .main
+        .export_styles_to(&stage.root.join("absent/styles.json"));
+    assert!(stage.sees_text("Could Not Export the Styles"));
+    stage.answer("Close")?;
     appearance.insert("size".to_owned(), 0.8.into());
     stage.service.save_style("Small", &appearance)?;
     let backup = stage.root.join("backup.json");
-    stage.service.export_backup(&backup)?;
+    stage.main.backup_to(&backup);
+    assert!(stage.sees_text("The file “backup.json” was saved."));
+    assert!(stage.sees_text("1 customized folder") && stage.sees_text("2 named styles"));
+    stage.answer("Close")?;
+    stage.main.backup_to(&stage.root.join("absent/backup.json"));
+    assert!(stage.sees_text("Could Not Save the Settings"));
+    stage.answer("Close")?;
     stage.main.reload(Some(&stage.key("Docs")));
     assert_eq!(stage.draft()?.size, 1.0);
     let popover = descendants(editor.root.upcast_ref()).into_iter();
@@ -744,16 +758,49 @@ fn styles_and_backups_are_kept(app: &adw::Application) -> TestResult {
     assert_eq!((draft.size, draft.folder_tint.as_str()), (0.8, "#9141ac"));
     assert_eq!(draft.glyph_name.as_deref(), Some("star-symbolic"));
 
+    styles.popup();
+    let small = until(|| button_named(stage.main.window.upcast_ref(), "Small"));
+    let delete = small.and_then(|button| button.next_sibling());
+    let delete = delete
+        .and_downcast::<gtk::Button>()
+        .ok_or("no delete button")?;
+    delete.emit_clicked();
+    assert!(stage.notified("Style “Small” deleted."));
+    assert_eq!(stage.service.styles().len(), 1);
+    stage.service.delete_style("Purple")?;
+    stage.main.import_styles_from(&exported);
+    assert!(stage.notified("1 style imported."));
+    assert_eq!(
+        stage
+            .service
+            .styles()
+            .first()
+            .map(|style| style.name.clone())
+            .as_deref(),
+        Some("Purple")
+    );
+    stage
+        .main
+        .import_styles_from(&stage.root.join("absent.json"));
+    assert!(stage.sees_text("Could Not Import the Styles"));
+    stage.answer("Close")?;
+    let mixed = fs::read_to_string(&exported)?.replace("Purple", "New");
+    let mixed = mixed.replacen("\"styles\": [", "\"styles\": [{\"name\": \"\"}, ", 1);
+    fs::write(&exported, mixed)?;
+    stage.main.import_styles_from(&exported);
+    assert!(stage.notified("1 imported, 1 ignored because they are not valid"));
+
     stage.service.reset_all()?;
-    stage.service.delete_style("Small")?;
     stage.main.reload(None);
     assert_eq!(stage.page(), "empty");
-    stage.main.restore_from(&backup);
+    stage.main.confirm_restore(backup.clone());
+    assert!(stage.sees_text("The icon of 1 folder will be regenerated"));
+    stage.answer("Restore")?;
     assert!(stage.sees_text("1 icon restored") && stage.sees_text("1 style added"));
     stage.answer("Close")?;
     assert_eq!(stage.names(), ["Docs"]);
     fs::write(&backup, "[]")?;
-    stage.main.restore_from(&backup);
+    stage.main.confirm_restore(backup);
     assert!(stage.sees_text("Could Not Restore the Settings"));
     stage.answer("Close")
 }

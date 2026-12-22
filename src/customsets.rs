@@ -13,7 +13,7 @@ use crate::compose::check_glyph;
 use crate::error::{CusticonError, Result};
 use crate::input::{is_png, os_error_text};
 use crate::layout::MAX_FILE_BYTES;
-use crate::numfmt::py_split_whitespace;
+use crate::numfmt::split_words;
 use crate::textutil::{decompose, is_invisible, normalize_text};
 
 pub const KEY_PREFIX: &str = "mine-";
@@ -121,7 +121,7 @@ fn is_slug(text: &str) -> bool {
 }
 
 pub fn clean_name(name: &str) -> Result<String> {
-    let cleaned = py_split_whitespace(name).collect::<Vec<_>>().join(" ");
+    let cleaned = split_words(name).collect::<Vec<_>>().join(" ");
     let length = cleaned.chars().count();
     if !(1..=MAX_SET_NAME).contains(&length) || cleaned.chars().any(is_invisible) {
         return Err(CusticonError::icon_set(format!(

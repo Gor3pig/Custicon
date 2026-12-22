@@ -127,15 +127,20 @@ impl MainWindow {
                 this.alert_no_location(&heading);
                 return;
             };
-            let exported = this.service.export_styles(&path);
-            if let Some(count) = this.try_or_alert(&heading, exported) {
-                this.toast(&count_text(
-                    "%d style exported.",
-                    "%d styles exported.",
-                    count,
-                ));
-            }
+            this.export_styles_to(&path);
         });
+    }
+
+    pub fn export_styles_to(&self, path: &Path) {
+        let heading = gettext("Could Not Export the Styles");
+        let exported = self.service.export_styles(path);
+        if let Some(count) = self.try_or_alert(&heading, exported) {
+            self.toast(&count_text(
+                "%d style exported.",
+                "%d styles exported.",
+                count,
+            ));
+        }
     }
 
     pub(super) fn import_styles(self: &Rc<Self>) {
@@ -145,24 +150,27 @@ impl MainWindow {
                 this.alert_no_file(&heading);
                 return;
             };
-            let outcome = this.service.import_styles(&path);
-            let Some((imported, rejected)) = this.try_or_alert(&heading, outcome) else {
-                return;
-            };
-            this.refresh_styles();
-            this.toast(&if rejected > 0 {
-                fill(
-                    &gettext(
-                        "%(imported)d imported, %(ignored)d ignored because they are not valid",
-                    ),
-                    &[
-                        ("%(imported)d", &imported.to_string()),
-                        ("%(ignored)d", &rejected.to_string()),
-                    ],
-                )
-            } else {
-                count_text("%d style imported.", "%d styles imported.", imported)
-            });
+            this.import_styles_from(&path);
+        });
+    }
+
+    pub fn import_styles_from(&self, path: &Path) {
+        let heading = gettext("Could Not Import the Styles");
+        let outcome = self.service.import_styles(path);
+        let Some((imported, rejected)) = self.try_or_alert(&heading, outcome) else {
+            return;
+        };
+        self.refresh_styles();
+        self.toast(&if rejected > 0 {
+            fill(
+                &gettext("%(imported)d imported, %(ignored)d ignored because they are not valid"),
+                &[
+                    ("%(imported)d", &imported.to_string()),
+                    ("%(ignored)d", &rejected.to_string()),
+                ],
+            )
+        } else {
+            count_text("%d style imported.", "%d styles imported.", imported)
         });
     }
 
@@ -174,18 +182,23 @@ impl MainWindow {
                 this.alert_no_location(&heading);
                 return;
             };
-            let saved = this.service.export_backup(&path);
-            if let Some(summary) = this.try_or_alert(&heading, saved) {
-                let saved = fill(
-                    &gettext("The file “%s” was saved."),
-                    &[("%s", &folder_name(&path))],
-                );
-                let summary = backup_summary_lines(&summary).join("\n");
-                let note = gettext("The file only holds paths and settings, never images.");
-                let body = format!("{saved}\n\n{summary}\n\n{note}");
-                alert(&this.window, &gettext("Settings Saved"), &body);
-            }
+            this.backup_to(&path);
         });
+    }
+
+    pub fn backup_to(&self, path: &Path) {
+        let heading = gettext("Could Not Save the Settings");
+        let saved = self.service.export_backup(path);
+        if let Some(summary) = self.try_or_alert(&heading, saved) {
+            let saved = fill(
+                &gettext("The file “%s” was saved."),
+                &[("%s", &folder_name(path))],
+            );
+            let summary = backup_summary_lines(&summary).join("\n");
+            let note = gettext("The file only holds paths and settings, never images.");
+            let body = format!("{saved}\n\n{summary}\n\n{note}");
+            alert(&self.window, &gettext("Settings Saved"), &body);
+        }
     }
 
     pub(super) fn restore_settings(self: &Rc<Self>) {
@@ -195,14 +208,16 @@ impl MainWindow {
                 this.alert_no_file(&heading);
                 return;
             };
-            let count = this.service.inspect_backup(&path);
-            if let Some(count) = this.try_or_alert(&heading, count) {
-                this.confirm_restore(path, count);
-            }
+            this.confirm_restore(path);
         });
     }
 
-    fn confirm_restore(self: &Rc<Self>, path: PathBuf, count: usize) {
+    pub fn confirm_restore(self: &Rc<Self>, path: PathBuf) {
+        let heading = gettext("Could Not Restore the Settings");
+        let count = self.service.inspect_backup(&path);
+        let Some(count) = self.try_or_alert(&heading, count) else {
+            return;
+        };
         let question = Question {
             heading: &gettext("Restore the Settings?"),
             body: &count_text(
@@ -223,7 +238,7 @@ impl MainWindow {
         );
     }
 
-    pub fn restore_from(self: &Rc<Self>, path: &Path) {
+    fn restore_from(self: &Rc<Self>, path: &Path) {
         let heading = gettext("Could Not Restore the Settings");
         let restored = self.service.import_backup(path);
         if let Some(report) = self.try_or_alert(&heading, restored) {

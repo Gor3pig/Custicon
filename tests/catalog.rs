@@ -312,6 +312,12 @@ fn a_damaged_index_never_hides_the_icons() -> TestResult {
     let sets = small(scratch.path(), &["a", "b", "c", "extra"], Some(index))?;
     assert_eq!(names(&sets)?, (both(), 2));
     assert!(set(&sets, "phosphor")?.file("phosphor:ghost").is_err());
+    let sets = small(scratch.path(), &["big--cat_", "-caterpillar"], None)?;
+    let found = |query: &str, worst| sets.search("phosphor", query, 10, worst);
+    assert_eq!(
+        found("cat", Rank::Tag),
+        ["phosphor:-caterpillar", "phosphor:big--cat_"]
+    );
     let index = json!({"revision": 2, "icons": {"alpha": {"t": ["catalog entry"]}, "beta": {"t": ["a cat here"]}}});
     let sets = small(scratch.path(), &["alpha", "beta"], Some(index))?;
     assert_eq!(
@@ -423,12 +429,27 @@ fn letters_become_a_visible_shape() -> TestResult {
     let svg = text_to_svg("O")?;
     let raster = raster_from_svg(svg.as_bytes(), 64)?;
     let visible = (0..64 * 64).filter(|index| raster.pixel(index % 64, index / 64).3 > 0.8);
-    assert!(visible.count() > 200);
+    let visible: Vec<(usize, usize)> = visible.map(|index| (index % 64, index / 64)).collect();
+    assert!(visible.len() > 200);
+    let rows = || visible.iter().map(|(_, row)| *row);
+    let columns = || visible.iter().map(|(column, _)| *column);
+    let margins = [
+        rows().min(),
+        rows().max().map(|last| 63 - last),
+        columns().min(),
+        columns().max().map(|last| 63 - last),
+    ];
+    assert!(
+        margins
+            .iter()
+            .all(|margin| margin.is_some_and(|margin| margin < 8)),
+        "{margins:?}"
+    );
     assert_eq!(svg.matches("<path").count(), 1);
     assert_eq!(text_to_svg("  Z ")?, text_to_svg("Z")?);
     assert_ne!(text_to_svg("A")?, text_to_svg("B")?);
     assert!(text_to_svg(&"é".repeat(MAX_CHARACTERS)).is_ok());
-    for text in ["", "   ", "\n", &"a".repeat(MAX_CHARACTERS + 1)] {
+    for text in ["", "   ", "\n", "\u{200b}", &"a".repeat(MAX_CHARACTERS + 1)] {
         let result = text_to_svg(text);
         assert!(
             matches!(result, Err(CusticonError::InvalidIcon(_))),

@@ -8,7 +8,7 @@ use serde_json::Value;
 
 use crate::customsets;
 use crate::error::{CusticonError, Result};
-use crate::numfmt::{py_split_whitespace, py_strip};
+use crate::numfmt::{split_words, trimmed};
 use crate::textutil::normalize_text;
 
 pub const DEFAULT_LIMIT: usize = 200;
@@ -131,7 +131,7 @@ impl Icon {
         if needle.chars().count() < MIN_TAG_QUERY {
             return None;
         }
-        let is_word = |tag: &String| py_split_whitespace(tag).any(|word| word == needle);
+        let is_word = |tag: &String| split_words(tag).any(|word| word == needle);
         if self.folded.iter().any(is_word) {
             return Some(Rank::Word);
         }
@@ -286,7 +286,7 @@ impl IconSet {
     }
 
     pub fn search(&self, query: &str, limit: usize, worst: Rank) -> Vec<String> {
-        let needle = normalize_text(py_strip(query));
+        let needle = normalize_text(trimmed(query));
         let icons = &self.catalog().icons;
         if needle.is_empty() {
             return icons

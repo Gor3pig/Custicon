@@ -6,7 +6,7 @@ use crate::VERSION;
 use crate::aboutinfo::{current_release_notes, help_url, website_url};
 use crate::config::{APP_ID, APP_NAME, resources};
 use crate::i18n::gettext;
-use crate::numfmt::py_strip;
+use crate::numfmt::trimmed;
 
 const ISSUES: &str = "https://github.com/Gor3pig/Custicon/issues";
 const COPYRIGHT: &str = "© 2026 Gor3pig";
@@ -18,7 +18,7 @@ const CLDR_LICENSE: &str = "UNICODE LICENSE V3\n\nhttps://www.unicode.org/licens
 fn add_cldr_section(dialog: &adw::AboutDialog) {
     let path = resources().join("emoji").join("LICENSE-CLDR");
     let text = fs::read_to_string(path).unwrap_or_default();
-    let text = py_strip(&text);
+    let text = trimmed(&text);
     let first = text
         .lines()
         .next()

@@ -1,7 +1,7 @@
 use std::borrow::Cow;
 
 use crate::color::{hls_to_rgb, rgb_to_hls, rounded_byte};
-use crate::numfmt::{is_py_space, py_strip};
+use crate::numfmt::{is_blank, trimmed};
 
 const MAX_ESCAPE_DIGITS: usize = 6;
 const NO_PAINT: [&str; 2] = ["none", "transparent"];
@@ -19,7 +19,7 @@ fn find_ignoring_case(haystack: &[u8], needle: &[u8], from: usize) -> Option<usi
 }
 
 fn skip_spaces(text: &str) -> &str {
-    text.trim_start_matches(is_py_space)
+    text.trim_start_matches(is_blank)
 }
 
 fn starts_with_safe_reference(text: &str) -> bool {
@@ -130,8 +130,8 @@ pub fn recolor_style(style: &str, color: &str) -> String {
     for declaration in style.split(';') {
         match declaration.split_once(':') {
             Some((name, value)) => {
-                let name = py_strip(name);
-                let value = py_strip(value);
+                let name = trimmed(name);
+                let value = trimmed(value);
                 let painted = PAINT_PROPERTIES.contains(&name)
                     && !NO_PAINT.contains(&value.to_lowercase().as_str());
                 let value = if painted { color } else { value };
@@ -142,13 +142,13 @@ pub fn recolor_style(style: &str, color: &str) -> String {
     }
     declarations
         .into_iter()
-        .filter(|part| !py_strip(part).is_empty())
+        .filter(|part| !trimmed(part).is_empty())
         .collect::<Vec<_>>()
         .join(";")
 }
 
 pub fn is_no_paint(value: &str) -> bool {
-    NO_PAINT.contains(&py_strip(value).to_lowercase().as_str())
+    NO_PAINT.contains(&trimmed(value).to_lowercase().as_str())
 }
 
 fn hex_color_length(text: &str, start: usize) -> Option<usize> {

@@ -2,7 +2,7 @@ use cairo::{Context, Format, ImageSurface, PathSegment};
 use pango::FontDescription;
 
 use crate::error::{CusticonError, Result};
-use crate::numfmt::{format_g, py_strip};
+use crate::numfmt::{format_g, trimmed};
 
 pub const MAX_CHARACTERS: usize = 3;
 
@@ -34,7 +34,7 @@ fn path_data(path: &cairo::Path) -> String {
 }
 
 pub fn text_to_svg(text: &str) -> Result<String> {
-    let text = py_strip(text);
+    let text = trimmed(text);
     if text.is_empty() {
         return Err(CusticonError::invalid_icon("the text is empty"));
     }

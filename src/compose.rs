@@ -16,7 +16,7 @@ use crate::layout::{
     FACE_X, FACE_Y, GLYPH_SIZE, MAX_COORDINATE, MAX_STYLE_OFFSET, MAX_STYLE_SIZE, MIN_DIMENSION,
     OUTPUT_SIZE,
 };
-use crate::numfmt::{format_g10, parse_py_float, py_split_whitespace, py_strip, python_repr};
+use crate::numfmt::{format_g10, parse_number, quoted_text, split_words, trimmed};
 use crate::xmltree::{Element, Name, XML_NS, parse, serialize};
 
 const XML_HEADER: &str = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n";
@@ -172,16 +172,16 @@ fn length_prefix(text: &str) -> Option<usize> {
 pub fn parse_length(value: Option<&str>) -> Option<f64> {
     let text = value
         .unwrap_or_default()
-        .trim_start_matches(crate::numfmt::is_py_space);
+        .trim_start_matches(crate::numfmt::is_blank);
     let end = length_prefix(text)?;
     let number_text = &text[..end];
-    let rest = text[end..].trim_start_matches(crate::numfmt::is_py_space);
+    let rest = text[end..].trim_start_matches(crate::numfmt::is_blank);
     let unit_end = rest
         .find(|character: char| !(character.is_ascii_alphabetic() || character == '%'))
         .unwrap_or(rest.len());
     let unit = &rest[..unit_end];
     let tail = &rest[unit_end..];
-    if !py_strip(tail).is_empty() {
+    if !trimmed(tail).is_empty() {
         return None;
     }
     let factor = unit_factor(unit)?;
@@ -192,13 +192,13 @@ fn box_of(root: &Element) -> Result<Box4> {
     let (x, y, width, height) = match root.get_plain("viewBox").filter(|value| !value.is_empty()) {
         Some(view_box) => {
             let replaced = view_box.replace(',', " ");
-            let parts: Vec<&str> = py_split_whitespace(&replaced).collect();
+            let parts: Vec<&str> = split_words(&replaced).collect();
             if parts.len() != 4 {
                 return Err(CusticonError::invalid_icon("invalid viewBox"));
             }
             let mut values = [0.0_f64; 4];
             for (slot, part) in values.iter_mut().zip(&parts) {
-                *slot = parse_py_float(part)
+                *slot = parse_number(part)
                     .ok_or_else(|| CusticonError::invalid_icon("invalid viewBox"))?;
             }
             (values[0], values[1], Some(values[2]), Some(values[3]))
@@ -575,7 +575,7 @@ pub fn tinted_folder_svg(
     if !is_hex_color(color) {
         return Err(CusticonError::invalid_icon(format!(
             "invalid color {}",
-            python_repr(color)
+            quoted_text(color)
         )));
     }
     let mut folder = load_folder(folder_file)?;
@@ -664,13 +664,13 @@ fn check_badge(badge: &Badge) -> Result<()> {
     if !is_hex_color(&badge.color) {
         return Err(CusticonError::invalid_icon(format!(
             "invalid badge color {}",
-            python_repr(&badge.color)
+            quoted_text(&badge.color)
         )));
     }
     if !BADGE_CORNERS.contains(&badge.corner.as_str()) {
         return Err(CusticonError::invalid_icon(format!(
             "invalid badge corner {}",
-            python_repr(&badge.corner)
+            quoted_text(&badge.corner)
         )));
     }
     if !badge.size.is_finite() {
@@ -679,14 +679,14 @@ fn check_badge(badge: &Badge) -> Result<()> {
     if !(BADGE_MIN_SIZE..=BADGE_MAX_SIZE).contains(&badge.size) {
         return Err(CusticonError::invalid_icon(format!(
             "badge size must be between {} and {}",
-            python_float_text(BADGE_MIN_SIZE),
-            python_float_text(BADGE_MAX_SIZE)
+            decimal_text(BADGE_MIN_SIZE),
+            decimal_text(BADGE_MAX_SIZE)
         )));
     }
     Ok(())
 }
 
-pub(crate) fn python_float_text(value: f64) -> String {
+pub(crate) fn decimal_text(value: f64) -> String {
     let text = format!("{value}");
     if text.contains('.') {
         text
@@ -760,7 +760,7 @@ fn check_style(style: &GlyphStyle) -> Result<()> {
     if !is_hex_color(&style.color) {
         return Err(CusticonError::invalid_icon(format!(
             "invalid color {}",
-            python_repr(&style.color)
+            quoted_text(&style.color)
         )));
     }
     if let Some(tint) = &style.folder_tint
@@ -768,7 +768,7 @@ fn check_style(style: &GlyphStyle) -> Result<()> {
     {
         return Err(CusticonError::invalid_icon(format!(
             "invalid folder tint {}",
-            python_repr(tint)
+            quoted_text(tint)
         )));
     }
     for (value, limit) in [

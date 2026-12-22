@@ -46,7 +46,7 @@ fn language_of<'a>(node: &Node<'a, '_>) -> Option<&'a str> {
 fn text_of(node: &Node<'_, '_>) -> String {
     let texts = node.descendants().filter(Node::is_text);
     let text: String = texts.filter_map(|node| node.text()).collect();
-    glib::markup_escape_text(crate::numfmt::py_strip(&text))
+    glib::markup_escape_text(crate::numfmt::trimmed(&text))
         .replace("&apos;", "'")
         .replace("&quot;", "\"")
 }

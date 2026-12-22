@@ -10,7 +10,7 @@ use crate::backup;
 use crate::error::{CusticonError, Result};
 use crate::folders::resolve;
 use crate::input::{os_error_text, read_icon_bytes};
-use crate::numfmt::py_strip;
+use crate::numfmt::trimmed;
 use crate::preferences::{
     ColorScheme, MAX_NAME_LENGTH, MAX_STYLE_NAME, MAX_STYLES, PickerMemory, Style, WindowState,
     dump_styles, stored_names,
@@ -31,7 +31,7 @@ fn is_style_name(name: &str) -> bool {
 }
 
 fn valid_style(item: &Value) -> Option<Style> {
-    let name = py_strip(item.get("name")?.as_str()?);
+    let name = trimmed(item.get("name")?.as_str()?);
     let appearance = clean_appearance(item.get("appearance")?.as_object()?)?;
     is_style_name(name).then(|| Style {
         name: name.to_owned(),
@@ -125,7 +125,7 @@ impl Service {
     }
 
     pub fn save_style(&self, name: &str, appearance: &Stored) -> Result<()> {
-        let name = py_strip(name);
+        let name = trimmed(name);
         if !is_style_name(name) {
             return Err(CusticonError::InvalidSettings(format!(
                 "a style name has 1 to {MAX_STYLE_NAME} characters"

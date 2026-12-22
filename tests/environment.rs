@@ -1,8 +1,13 @@
 mod support;
 
 use std::fs;
+use std::path::Path;
+use std::process::Command;
 
-use custicon::environment::{default_file_manager, grants_home_access};
+use custicon::environment::{
+    Desktop, FileManager, data_home, default_file_manager, grants_home_access, host_data_home,
+    host_metadata_variables,
+};
 use custicon::registry::Backend::{self, Directory, Gvfs};
 use custicon::themes::configured_theme;
 use support::{Scratch, TestResult};
@@ -16,7 +21,7 @@ fn the_permissions_of_the_sandbox_are_understood() -> TestResult {
     fs::create_dir_all(bare.join("Documents"))?;
     fs::create_dir_all(real.join(".config"))?;
     let info = scratch.path().join("flatpak-info");
-    let access = |value: &str, home: &std::path::Path, backend: Backend| -> std::io::Result<bool> {
+    let access = |value: &str, home: &Path, backend: Backend| -> std::io::Result<bool> {
         fs::write(
             &info,
             format!("[Application]\nname=x\n\n[Context]\n{value}\n"),
@@ -29,6 +34,7 @@ fn the_permissions_of_the_sandbox_are_understood() -> TestResult {
         &roundabout,
         "filesystems=home;",
         "filesystems=host;",
+        "filesystems: home;",
         "filesystems=xdg-download;~:rw;",
         &own_path,
     ] {
@@ -103,12 +109,86 @@ fn the_theme_of_a_configuration_file_is_read() -> TestResult {
     let scratch = Scratch::new("kdeglobals")?;
     let file = scratch.path().join("kdeglobals");
     assert_eq!(configured_theme(&file, "Icons", "Theme"), None);
-    fs::write(&file, "[Icons]\nTheme= Papirus \ntheme=other\n")?;
+    fs::write(
+        &file,
+        "[Icons]\nTheme: x = y\nTheme= Papirus \ntheme=other\n",
+    )?;
     assert_eq!(
         configured_theme(&file, "Icons", "Theme").as_deref(),
         Some("Papirus")
     );
     fs::write(&file, "[Icons]\nTheme=\n")?;
     assert_eq!(configured_theme(&file, "Icons", "Theme"), None);
+    Ok(())
+}
+
+#[test]
+fn every_desktop_gets_its_own_method() {
+    let manager = |name, backend| Some(FileManager { name, backend });
+    let dolphin = manager("Dolphin", Directory);
+    let nemo = manager("Nemo", Gvfs);
+    let cases = [
+        ("GNOME", false, dolphin, Gvfs, Some("Nautilus"), None),
+        ("ubuntu:GNOME", false, None, Gvfs, Some("Nautilus"), None),
+        ("X-Cinnamon", false, dolphin, Gvfs, Some("Nemo"), None),
+        ("MATE", true, dolphin, Gvfs, Some("Caja"), None),
+        ("KDE", false, nemo, Directory, Some("Dolphin"), None),
+        ("LXQt", false, nemo, Directory, Some("PCManFM-Qt"), None),
+        ("XFCE", false, None, Gvfs, Some("Thunar"), Some("Thunar")),
+        ("LXDE", false, nemo, Gvfs, Some("Nemo"), None),
+        (
+            "COSMIC",
+            true,
+            None,
+            Gvfs,
+            Some("COSMIC Files"),
+            Some("COSMIC Files"),
+        ),
+        ("XFCE", false, dolphin, Directory, Some("Dolphin"), None),
+        ("sway", false, None, Gvfs, None, None),
+        ("sway", false, dolphin, Directory, Some("Dolphin"), None),
+        ("", true, nemo, Directory, Some("Dolphin"), None),
+        ("", false, None, Gvfs, None, None),
+    ];
+    for (names, has_portal, found, backend, name, unsupported) in cases {
+        let desktop = Desktop::with_known(names, has_portal, found);
+        assert_eq!(desktop.backend(), backend, "{names}");
+        assert_eq!(desktop.file_manager_name(), name, "{names}");
+        assert_eq!(desktop.unsupported_file_manager(), unsupported, "{names}");
+    }
+    assert!(!Desktop::with_known("KDE:GNOME", true, None).is_kde());
+}
+
+const PLACES: &str = "CUSTICON_PLACES_WORKER";
+
+#[test]
+fn the_data_folders_follow_the_variables() -> TestResult {
+    if let Ok(expected) = std::env::var(PLACES) {
+        let places = format!("{} {}", data_home().display(), host_data_home().display());
+        assert_eq!(places, expected);
+        assert_eq!(host_metadata_variables(), None);
+        return Ok(());
+    }
+    for (own, host, expected) in [
+        (None, None, "/data /home/.local/share"),
+        (Some("/own"), Some("/host"), "/own /host"),
+        (None, Some("relative"), "/data /home/.local/share"),
+    ] {
+        let mut worker = Command::new(std::env::current_exe()?);
+        worker
+            .args(["--exact", "the_data_folders_follow_the_variables"])
+            .env(PLACES, expected)
+            .env("HOME", "/home")
+            .env("XDG_DATA_HOME", "/data");
+        for (name, value) in [("CUSTICON_DATA_HOME", own), ("HOST_XDG_DATA_HOME", host)] {
+            match value {
+                Some(value) => worker.env(name, value),
+                None => worker.env_remove(name),
+            };
+        }
+        let output = worker.output()?;
+        let text = String::from_utf8_lossy(&output.stdout);
+        assert!(output.status.success(), "{text}");
+    }
     Ok(())
 }

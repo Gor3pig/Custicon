@@ -2,10 +2,10 @@ use serde_json::{Map, Value, json};
 
 use crate::color::is_hex_color;
 use crate::compose::{
-    BADGE_CORNERS, BADGE_DEFAULT_SIZE, BADGE_MAX_SIZE, BADGE_MIN_SIZE, python_float_text,
+    BADGE_CORNERS, BADGE_DEFAULT_SIZE, BADGE_MAX_SIZE, BADGE_MIN_SIZE, decimal_text,
 };
 use crate::error::{CusticonError, Result};
-use crate::numfmt::python_repr;
+use crate::numfmt::quoted_text;
 use crate::registry::Settings as Stored;
 use crate::store::is_glyph_name;
 use crate::textglyph::MAX_CHARACTERS;
@@ -95,14 +95,14 @@ fn check(accepted: bool, message: impl FnOnce() -> String) -> Result<()> {
 fn check_color(name: &str, color: Option<&str>) -> Result<()> {
     match color {
         Some(color) => check(is_hex_color(color), || {
-            format!("invalid {name} {}", python_repr(color))
+            format!("invalid {name} {}", quoted_text(color))
         }),
         None => Ok(()),
     }
 }
 
 fn bounds(name: &str, low: f64, high: f64) -> String {
-    let [low, high] = [low, high].map(python_float_text);
+    let [low, high] = [low, high].map(decimal_text);
     format!("{name} must be between {low} and {high}")
 }
 
@@ -291,7 +291,7 @@ impl Settings {
         })?;
         check_color("badge color", self.badge_color.as_deref())?;
         check(BADGE_CORNERS.contains(&self.badge_corner.as_str()), || {
-            format!("invalid badge corner {}", python_repr(&self.badge_corner))
+            format!("invalid badge corner {}", quoted_text(&self.badge_corner))
         })?;
         check(self.badge_size.is_finite(), || {
             "the badge size must be a finite number".to_owned()

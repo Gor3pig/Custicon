@@ -1,4 +1,4 @@
-use crate::numfmt::py_strip;
+use crate::numfmt::trimmed;
 use crate::textutil::normalize_text;
 
 const MINIMUM_LENGTH: usize = 2;
@@ -516,7 +516,7 @@ pub fn english_fragments(
     query: &str,
     table: &'static [(&'static str, &'static [&'static str])],
 ) -> Vec<&'static str> {
-    let needle = normalize_text(py_strip(query));
+    let needle = normalize_text(trimmed(query));
     let mut fragments = Vec::new();
     if needle.chars().count() < MINIMUM_LENGTH {
         return fragments;

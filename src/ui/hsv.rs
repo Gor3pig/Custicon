@@ -1,5 +1,5 @@
 use crate::color::{Rgb, format_hex, is_hex_color, parse_hex};
-use crate::numfmt::py_strip;
+use crate::numfmt::trimmed;
 
 pub type Hsv = (f64, f64, f64);
 
@@ -55,7 +55,7 @@ pub fn hex_of(hsv: Hsv) -> String {
 }
 
 pub fn normalized_hex(text: &str) -> Option<String> {
-    let text = py_strip(text);
+    let text = trimmed(text);
     let candidate = if text.is_empty() || text.starts_with('#') {
         text.to_owned()
     } else {
