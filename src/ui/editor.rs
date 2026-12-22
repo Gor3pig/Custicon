@@ -5,40 +5,42 @@ use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
 use gtk::glib::{self, clone};
-use gtk::{gdk, pango};
+use gtk::{gdk, gio};
 
 use crate::compose::{BADGE_CORNERS, BADGE_MAX_SIZE, BADGE_MIN_SIZE};
-use crate::i18n::{count_text, fill, gettext};
-use crate::iconsets::{IconSets, Language};
+use crate::i18n::{fill, gettext};
 use crate::reports::Status;
 use crate::settings::{MAX_OFFSET, MAX_SIZE, MIN_SIZE};
 use crate::textglyph::MAX_CHARACTERS;
 use crate::ui::draft::{ColorMode, DEFAULT_BADGE_GLYPH, Draft};
-use crate::ui::format::{display_path, folder_name, from_percent, to_percent};
+use crate::ui::format::{folder_name, from_percent, to_percent};
 use crate::ui::palette::{BaseChoice, Palette};
-use crate::ui::slider::{LABEL_WIDTH, Slider};
+use crate::ui::slider::Slider;
 use crate::ui::widgets::{
-    breakpoint, horizontal, label, name_for_readers, set_class, set_margins, short_label, vertical,
-    vertical_scroll, with_classes, wrapped_label,
+    breakpoint, group, horizontal, label, name_for_readers, row_of, set_class, set_margins,
+    vertical, vertical_scroll, with_classes, wrapped_label,
 };
 
 pub const SMALL_SIZES: [i32; 3] = [64, 48, 32];
 
-const BIG_SIZE: i32 = 180;
+const COMPACT_SIZE: i32 = 96;
+const BIG_SIZE: i32 = 200;
 const WIDE_BIG_SIZE: i32 = 240;
 const MIN_WIDTH: i32 = 330;
+const PANE_WIDTH: i32 = 280;
 const OFFSET_STEP: f64 = 0.005;
 const SCROLL_FACTOR: f64 = 1.06;
 const SUGGESTION_SIZE: i32 = 22;
 const DEFAULT_BADGE_PERCENT: f64 = 30.0;
-const NARROW_CONDITION: &str = "max-width: 600sp";
+const CORNER_SIZE: i32 = 18;
+const STACKED_CONDITION: &str = "max-width: 600sp";
 const WIDE_CONDITION: &str = "min-width: 820sp";
+
+pub const GLYPH_SIZE: i32 = 28;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Event {
     Changed(Box<Draft>),
-    Apply,
-    Remove,
     ChooseGlyph,
     ChooseBadgeGlyph,
     BrowseGlyph,
@@ -52,11 +54,9 @@ pub enum Event {
 
 #[derive(Debug, Default)]
 pub struct Shown<'a> {
-    pub existing: bool,
     pub status: Option<Status>,
     pub banner: Option<&'a str>,
     pub banner_action: Option<&'a str>,
-    pub remove_label: Option<&'a str>,
 }
 
 #[derive(Debug)]
@@ -66,50 +66,66 @@ pub struct Suggestion {
     pub paintable: gdk::Paintable,
 }
 
+type FindImage = Box<dyn Fn(&str) -> Option<gdk::Paintable>>;
+
+pub struct Pictograms {
+    pub name: Box<dyn Fn(&str) -> String>,
+    pub image: FindImage,
+}
+
 pub struct Editor {
     pub root: gtk::Box,
-    pub choose_button: gtk::Button,
-    pub badge_switch: gtk::Switch,
-    pub badge_corners: Vec<(&'static str, gtk::ToggleButton)>,
+    pub choose_button: adw::SplitButton,
+    pub badge_row: adw::ExpanderRow,
+    pub badge_corners: adw::ToggleGroup,
     pub folder_tint_palette: Rc<Palette>,
     pub color_palette: Rc<Palette>,
     pub badge_palette: Rc<Palette>,
-    pub scrolled: gtk::ScrolledWindow,
-    pub apply_button: gtk::Button,
-    pub remove_button: gtk::Button,
-    pub reset_button: gtk::Button,
-    pub text_row: gtk::Entry,
+    pub settings: gtk::ScrolledWindow,
+    pub text_row: adw::EntryRow,
+    pub tint_row: adw::SwitchRow,
+    pub clear_glyph_button: gtk::Button,
+    pub styles_button: gtk::MenuButton,
     pub size_slider: Rc<Slider>,
     pub x_slider: Rc<Slider>,
     pub y_slider: Rc<Slider>,
     pub badge_size_slider: Rc<Slider>,
     banner: adw::Banner,
+    bin: adw::BreakpointBin,
+    body: gtk::Box,
+    pane: gtk::ScrolledWindow,
+    preview: gtk::Box,
     big: gtk::Picture,
     small_pictures: Vec<gtk::Picture>,
-    name_label: gtk::Label,
-    path_label: gtk::Label,
+    sizes: gtk::Box,
     preview_note: gtk::Label,
-    glyph_label: gtk::Label,
-    clear_glyph_button: gtk::Button,
+    glyph_row: adw::ActionRow,
+    glyph_image: gtk::Image,
     suggestions_box: adw::WrapBox,
-    suggestions_row: gtk::Box,
-    browse_button: gtk::Button,
-    tint_row: gtk::CheckButton,
-    badge_glyph_label: gtk::Label,
+    suggestions_row: adw::ActionRow,
+    suggestions: RefCell<Vec<(String, gtk::Button)>>,
+    badge_glyph_row: adw::ActionRow,
+    badge_glyph_image: gtk::Image,
     badge_choose_button: gtk::Button,
-    badge_divider: gtk::Separator,
-    badge_details: gtk::Box,
     styles_list: gtk::ListBox,
     styles_popover: gtk::Popover,
     save_style_button: gtk::Button,
-    icon_sets: Box<dyn Fn() -> Rc<IconSets>>,
+    pictograms: Pictograms,
     draft: RefCell<Option<Draft>>,
     loading: Cell<bool>,
     blocked: Cell<bool>,
+    writing: Cell<bool>,
+    stacked: Cell<bool>,
     status: Cell<Status>,
     preview_size: Cell<i32>,
     drag_origin: Cell<Option<(f64, f64)>>,
     on_event: OnceCell<Box<dyn Fn(Event)>>,
+}
+
+impl fmt::Debug for Pictograms {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.debug_struct("Pictograms").finish_non_exhaustive()
+    }
 }
 
 impl fmt::Debug for Editor {
@@ -128,33 +144,24 @@ fn snapped(value: f64, lower: f64, upper: f64) -> f64 {
     stepped.max(lower).min(upper)
 }
 
-fn labelled_row(title: &str, widget: &impl IsA<gtk::Widget>) -> gtk::Box {
-    let heading = wrapped_label(title, &["heading"]);
-    heading.set_width_chars(LABEL_WIDTH);
-    heading.set_valign(gtk::Align::Center);
-    widget.set_hexpand(true);
-    let row = horizontal(10);
-    set_margins(&row, 8, 8, 12);
-    row.append(&heading);
-    row.append(widget);
-    row
+fn plain_row(title: &str) -> adw::ActionRow {
+    adw::ActionRow::builder()
+        .title(title)
+        .use_markup(false)
+        .build()
 }
 
-fn stacked(rows: &[&gtk::Box]) -> gtk::Box {
-    let stack = vertical(0);
-    for (index, row) in rows.iter().enumerate() {
-        if index > 0 {
-            stack.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-        }
-        stack.append(*row);
-    }
-    stack
-}
-
-fn card_of(rows: &[&gtk::Box]) -> gtk::Box {
-    let card = stacked(rows);
-    card.add_css_class("card");
-    card
+fn palette_row(title: &str, palette: &Palette) -> adw::PreferencesRow {
+    let heading = label(title, &[]);
+    heading.set_hexpand(true);
+    let top = horizontal(10);
+    top.append(&heading);
+    top.append(&palette.value);
+    let content = vertical(8);
+    set_margins(&content, 10, 12, 12);
+    content.append(&top);
+    content.append(&palette.root);
+    row_of(&content)
 }
 
 fn picture(size: i32) -> gtk::Picture {
@@ -163,12 +170,7 @@ fn picture(size: i32) -> gtk::Picture {
         .can_shrink(false)
         .width_request(size)
         .height_request(size)
-        .build()
-}
-
-fn centered_button(text: &str) -> gtk::Button {
-    gtk::Button::builder()
-        .label(text)
+        .halign(gtk::Align::Center)
         .valign(gtk::Align::Center)
         .build()
 }
@@ -186,60 +188,59 @@ fn corner_name(corner: &str) -> String {
     }
 }
 
-fn corner_buttons() -> (gtk::Grid, Vec<(&'static str, gtk::ToggleButton)>) {
-    let grid = gtk::Grid::builder()
-        .row_spacing(6)
-        .column_spacing(6)
-        .halign(gtk::Align::End)
+fn corner_drawing(is_left: bool, is_top: bool) -> gtk::DrawingArea {
+    let area = gtk::DrawingArea::builder()
+        .content_width(CORNER_SIZE)
+        .content_height(CORNER_SIZE)
+        .halign(gtk::Align::Center)
+        .valign(gtk::Align::Center)
         .build();
-    let mut buttons: Vec<(&'static str, gtk::ToggleButton)> = Vec::new();
-    let places = [(0, 0), (1, 0), (0, 1), (1, 1)];
-    for (corner, (column, row)) in BADGE_CORNERS.into_iter().zip(places) {
-        let side = |is_start| {
-            if is_start {
-                gtk::Align::Start
-            } else {
-                gtk::Align::End
-            }
-        };
-        let mark = horizontal(0);
-        mark.set_halign(side(column == 0));
-        mark.set_valign(side(row == 0));
-        mark.append(
-            &gtk::Image::builder()
-                .icon_name("media-record-symbolic")
-                .pixel_size(12)
-                .build(),
+    area.set_draw_func(move |area, context, width, height| {
+        let color = area.color();
+        let (width, height) = (f64::from(width), f64::from(height));
+        let [red, green, blue] = [color.red(), color.green(), color.blue()].map(f64::from);
+        context.set_source_rgba(red, green, blue, 0.45);
+        context.set_line_width(1.0);
+        context.rectangle(1.5, 1.5, width - 3.0, height - 3.0);
+        let _ = context.stroke();
+        let place = |is_start, length: f64| if is_start { 4.5 } else { length - 4.5 };
+        context.set_source_rgb(red, green, blue);
+        context.arc(
+            place(is_left, width),
+            place(is_top, height),
+            3.5,
+            0.0,
+            std::f64::consts::TAU,
         );
-        let name = corner_name(corner);
-        let button = gtk::ToggleButton::builder()
-            .tooltip_text(&name)
-            .width_request(34)
-            .height_request(34)
-            .child(&mark)
-            .build();
-        name_for_readers(&button, &name);
-        button.set_group(buttons.first().map(|(_, first)| first));
-        grid.attach(&button, column, row, 1, 1);
-        buttons.push((corner, button));
-    }
-    (grid, buttons)
+        let _ = context.fill();
+    });
+    area
 }
 
-fn folder_tooltip(folder: &Path) -> String {
-    if folder.is_symlink()
-        && let Ok(target) = folder.canonicalize()
-    {
-        return fill(
-            &gettext("Link to %s"),
-            &[("%s", &target.display().to_string())],
-        );
+fn corner_toggles() -> adw::ToggleGroup {
+    let group = adw::ToggleGroup::builder()
+        .valign(gtk::Align::Center)
+        .build();
+    name_for_readers(&group, &gettext("Corner"));
+    for corner in BADGE_CORNERS {
+        let drawing = corner_drawing(corner.ends_with('l'), corner.starts_with('t'));
+        let name = corner_name(corner);
+        let toggle = adw::Toggle::builder().name(corner).tooltip(&name).build();
+        toggle.set_child(Some(&drawing));
+        group.add(toggle);
     }
-    folder.display().to_string()
+    group
+}
+
+fn source_menu() -> gio::Menu {
+    let menu = gio::Menu::new();
+    menu.append(Some(&gettext("SVG or PNG File…")), Some("glyph.file"));
+    menu.append(Some(&gettext("Letters or Symbols…")), Some("glyph.letters"));
+    menu
 }
 
 impl Editor {
-    pub fn new(manager_name: &str, icon_sets: Box<dyn Fn() -> Rc<IconSets>>) -> Rc<Self> {
+    pub fn new(manager_name: &str, pictograms: Pictograms) -> Rc<Self> {
         let editor = Rc::new_cyclic(|weak: &Weak<Self>| {
             let palette = |label: &str, base, choose: fn(&mut Draft, ColorMode, Option<&str>)| {
                 let weak = weak.clone();
@@ -259,23 +260,28 @@ impl Editor {
                 })
             };
             let offsets = percent_range(-MAX_OFFSET, MAX_OFFSET);
-            let suggestions_box = adw::WrapBox::builder()
-                .child_spacing(6)
-                .line_spacing(6)
-                .hexpand(true)
-                .build();
-            let details = &["caption", "dim-label"];
-            let name_label = short_label(&["title-3"], pango::EllipsizeMode::End);
-            name_label.set_wrap(true);
-            let styles_list = gtk::ListBox::builder()
-                .selection_mode(gtk::SelectionMode::None)
-                .css_classes(["navigation-sidebar"])
-                .build();
+            let note = wrapped_label("", &["caption", "dim-label"]);
+            note.set_justify(gtk::Justification::Center);
+            note.set_xalign(0.5);
+            note.set_max_width_chars(34);
+            let styles_popover = gtk::Popover::new();
             Self {
                 root: vertical(0),
-                choose_button: centered_button(&gettext("Choose…")),
-                badge_switch: gtk::Switch::builder().valign(gtk::Align::Center).build(),
-                badge_corners: Vec::new(),
+                choose_button: adw::SplitButton::builder()
+                    .label(gettext("Choose…"))
+                    .dropdown_tooltip(gettext("Other Sources"))
+                    .menu_model(&source_menu())
+                    .valign(gtk::Align::Center)
+                    .build(),
+                badge_row: adw::ExpanderRow::builder()
+                    .title(gettext("Corner Badge"))
+                    .subtitle(gettext(
+                        "A small colored disc with its own pictogram, next to the central one or on its own",
+                    ))
+                    .show_enable_switch(true)
+                    .enable_expansion(false)
+                    .build(),
+                badge_corners: corner_toggles(),
                 folder_tint_palette: palette(
                     &gettext("Folder Tint"),
                     BaseChoice::Untouched,
@@ -305,13 +311,30 @@ impl Editor {
                         }
                     },
                 ),
-                scrolled: gtk::ScrolledWindow::new(),
-                apply_button: gtk::Button::with_label(&gettext("Apply")),
-                remove_button: gtk::Button::with_label(&gettext("Remove Icon")),
-                reset_button: gtk::Button::with_label(&gettext("Reset to Defaults")),
-                text_row: gtk::Entry::builder()
-                    .width_chars(12)
-                    .placeholder_text(gettext("Letters or Symbols"))
+                settings: gtk::ScrolledWindow::new(),
+                text_row: adw::EntryRow::builder()
+                    .title(gettext("Letters or Symbols"))
+                    .tooltip_text(gettext("Type 1 to 3 characters"))
+                    .build(),
+                tint_row: adw::SwitchRow::builder()
+                    .title(gettext("Tint the Pictogram"))
+                    .subtitle(gettext("For a file: applies the chosen color"))
+                    .build(),
+                clear_glyph_button: with_classes(
+                    gtk::Button::builder()
+                        .icon_name("edit-clear-symbolic")
+                        .valign(gtk::Align::Center)
+                        .tooltip_text(gettext(
+                            "Remove the central pictogram and keep only the corner badge",
+                        ))
+                        .build(),
+                    &["flat"],
+                ),
+                styles_button: gtk::MenuButton::builder()
+                    .label(gettext("Styles"))
+                    .always_show_arrow(true)
+                    .popover(&styles_popover)
+                    .halign(gtk::Align::Center)
                     .build(),
                 size_slider: slider(
                     &gettext("Size"),
@@ -338,37 +361,44 @@ impl Editor {
                     |draft, size| draft.badge_size = size,
                 ),
                 banner: adw::Banner::new(""),
+                bin: adw::BreakpointBin::new(),
+                body: horizontal(0),
+                pane: gtk::ScrolledWindow::new(),
+                preview: vertical(16),
                 big: picture(BIG_SIZE),
                 small_pictures: SMALL_SIZES.map(picture).into(),
-                name_label,
-                path_label: short_label(&["dim-label", "caption"], pango::EllipsizeMode::Middle),
-                preview_note: wrapped_label("", details),
-                glyph_label: short_label(&["heading"], pango::EllipsizeMode::End),
-                clear_glyph_button: gtk::Button::builder()
-                    .icon_name("edit-clear-symbolic")
+                sizes: horizontal(16),
+                preview_note: note,
+                glyph_row: plain_row(""),
+                glyph_image: gtk::Image::builder().pixel_size(GLYPH_SIZE).build(),
+                suggestions_box: adw::WrapBox::builder()
+                    .child_spacing(4)
+                    .line_spacing(4)
+                    .align(1.0)
                     .valign(gtk::Align::Center)
-                    .tooltip_text(gettext(
-                        "Remove the central pictogram and keep only the corner badge",
-                    ))
+                    .margin_top(6)
+                    .margin_bottom(6)
                     .build(),
-                suggestions_row: labelled_row(&gettext("Suggestions"), &suggestions_box),
-                suggestions_box,
-                browse_button: gtk::Button::with_label(&gettext("SVG or PNG File…")),
-                tint_row: gtk::CheckButton::builder()
-                    .label(gettext("Tint the Pictogram"))
-                    .tooltip_text(gettext("For a file: applies the chosen color"))
+                suggestions_row: plain_row(&gettext("Suggestions")),
+                suggestions: RefCell::default(),
+                badge_glyph_row: plain_row(&gettext("Badge Pictogram")),
+                badge_glyph_image: gtk::Image::builder().pixel_size(GLYPH_SIZE).build(),
+                badge_choose_button: gtk::Button::builder()
+                    .label(gettext("Choose…"))
+                    .valign(gtk::Align::Center)
                     .build(),
-                badge_glyph_label: short_label(&["dim-label"], pango::EllipsizeMode::End),
-                badge_choose_button: centered_button(&gettext("Choose…")),
-                badge_divider: gtk::Separator::new(gtk::Orientation::Horizontal),
-                badge_details: vertical(0),
-                styles_list,
-                styles_popover: gtk::Popover::new(),
+                styles_list: gtk::ListBox::builder()
+                    .selection_mode(gtk::SelectionMode::None)
+                    .css_classes(["navigation-sidebar"])
+                    .build(),
+                styles_popover,
                 save_style_button: gtk::Button::with_label(&gettext("Save Current Appearance…")),
-                icon_sets,
+                pictograms,
                 draft: RefCell::new(None),
                 loading: Cell::new(false),
                 blocked: Cell::new(false),
+                writing: Cell::new(false),
+                stacked: Cell::new(false),
                 status: Cell::new(Status::Ok),
                 preview_size: Cell::new(BIG_SIZE),
                 drag_origin: Cell::new(None),
@@ -391,60 +421,32 @@ impl Editor {
     }
 
     fn with_layout(mut self, manager_name: &str) -> Self {
-        let columns = horizontal(16);
-        set_margins(&columns, 14, 12, 16);
-        columns.set_valign(gtk::Align::Start);
-        columns.append(&self.preview_column());
-        columns.append(&self.controls_column());
-        let badge = self.badge_card();
-        set_margins(&badge, 0, 12, 16);
-        let content = vertical(0);
-        content.append(&columns);
-        content.append(&badge);
-        let clamp = adw::Clamp::builder()
-            .maximum_size(960)
-            .tightening_threshold(720)
-            .child(&content)
-            .build();
-        self.scrolled = vertical_scroll(&clamp);
-        let buttons = self.action_buttons();
-        let body = vertical(0);
-        body.append(&self.scrolled);
-        body.append(&action_bar(manager_name, &buttons));
-        let bin = adw::BreakpointBin::builder()
-            .width_request(MIN_WIDTH)
-            .height_request(200)
-            .vexpand(true)
-            .child(&body)
-            .build();
-        if let Some(narrow) = breakpoint(NARROW_CONDITION) {
-            let stacked = gtk::Orientation::Vertical.to_value();
-            narrow.add_setter(&columns, "orientation", Some(&stacked));
-            narrow.add_setter(&buttons, "orientation", Some(&stacked));
-            bin.add_breakpoint(narrow);
-        }
+        self.fill_preview();
+        self.fill_styles();
+        self.settings = vertical_scroll(&self.settings_column(manager_name));
+        self.settings.set_hexpand(true);
+        self.settings.add_css_class("undershoot-top");
+        self.pane.set_hscrollbar_policy(gtk::PolicyType::Never);
+        self.pane.set_propagate_natural_height(true);
+        self.pane.set_width_request(PANE_WIDTH);
+        self.pane.set_child(Some(&self.preview));
+        self.body.append(&self.pane);
+        self.body.append(&self.settings);
+        self.bin.set_size_request(MIN_WIDTH, 200);
+        self.bin.set_vexpand(true);
+        self.bin.set_child(Some(&self.body));
         self.root.set_hexpand(true);
         self.root.append(&self.banner);
-        self.root.append(&bin);
+        self.root.append(&self.bin);
         self
     }
 
-    fn preview_column(&self) -> gtk::Box {
+    fn fill_preview(&self) {
         self.big.set_cursor_from_name(Some("grab"));
         self.big.set_tooltip_text(Some(&gettext(
             "Drag the pictogram to move it, scroll to resize it",
         )));
-        let stage = horizontal(0);
-        stage.set_halign(gtk::Align::Center);
-        set_margins(&stage, 14, 4, 14);
-        stage.append(&self.big);
-        let info = vertical(2);
-        set_margins(&info, 0, 0, 14);
-        info.append(&self.name_label);
-        info.append(&self.path_label);
-        let sizes = horizontal(16);
-        set_margins(&sizes, 10, 12, 14);
-        sizes.set_valign(gtk::Align::End);
+        self.sizes.set_halign(gtk::Align::Center);
         for (size, picture) in SMALL_SIZES.iter().zip(&self.small_pictures) {
             let text = fill(&gettext("%d px"), &[("%d", &size.to_string())]);
             let caption = gtk::Label::new(Some(&text));
@@ -454,111 +456,86 @@ impl Editor {
             figure.set_valign(gtk::Align::End);
             figure.append(picture);
             figure.append(&caption);
-            sizes.append(&figure);
+            self.sizes.append(&figure);
         }
-        let card = vertical(0);
-        card.add_css_class("card");
-        card.append(&stage);
-        card.append(&info);
-        card.append(&sizes);
-        let column = vertical(8);
-        column.set_valign(gtk::Align::Start);
-        column.append(&card);
-        column.append(&self.preview_note);
-        column
+        let details = vertical(14);
+        details.set_valign(gtk::Align::Center);
+        details.append(&self.sizes);
+        details.append(&self.styles_button);
+        details.append(&self.preview_note);
+        set_margins(&self.preview, 12, 16, 16);
+        self.preview.set_valign(gtk::Align::Start);
+        self.preview.set_halign(gtk::Align::Center);
+        self.preview.append(&self.big);
+        self.preview.append(&details);
     }
 
-    fn controls_column(&self) -> gtk::Box {
-        self.glyph_label.set_hexpand(true);
+    fn settings_column(&self, manager_name: &str) -> adw::Clamp {
+        self.glyph_row.add_prefix(&self.glyph_image);
+        self.glyph_row.set_title_lines(2);
         name_for_readers(
             &self.clear_glyph_button,
             &gettext("Remove the central pictogram"),
         );
-        let chip = horizontal(8);
-        chip.append(&self.glyph_label);
-        chip.append(&self.choose_button);
-        chip.append(&self.clear_glyph_button);
+        self.glyph_row.add_suffix(&self.clear_glyph_button);
+        self.glyph_row.add_suffix(&self.choose_button);
+        self.suggestions_row.add_suffix(&self.suggestions_box);
         self.suggestions_row.set_visible(false);
-        let sources = adw::WrapBox::builder()
-            .child_spacing(8)
-            .line_spacing(8)
-            .build();
-        sources.append(&self.browse_button);
-        sources.append(
-            &gtk::MenuButton::builder()
-                .label(gettext("Letters or Symbols…"))
-                .popover(&self.letters_popover())
-                .build(),
+        self.text_row.set_visible(false);
+        self.tint_row.set_visible(false);
+        let hint = fill(
+            &gettext("After applying, press F5 in %s if the icon does not show up."),
+            &[("%s", manager_name)],
         );
-        sources.append(&self.tint_row);
-        let column = vertical(10);
-        column.set_hexpand(true);
-        column.set_valign(gtk::Align::Start);
-        column.append(&card_of(&[
-            &labelled_row(&gettext("Pictogram"), &chip),
-            &self.suggestions_row,
-            &labelled_row(&gettext("Folder Tint"), &self.folder_tint_palette.root),
-            &labelled_row(&gettext("Pictogram Color"), &self.color_palette.root),
-        ]));
-        column.append(&card_of(&[
-            &self.size_slider.row,
-            &self.x_slider.row,
-            &self.y_slider.row,
-        ]));
-        column.append(&sources);
-        column
-    }
-
-    fn letters_popover(&self) -> gtk::Popover {
-        let content = vertical(6);
-        set_margins(&content, 10, 10, 10);
-        content.append(&label(
-            &gettext("Type 1 to 3 characters"),
-            &["caption", "dim-label"],
+        let column = vertical(24);
+        set_margins(&column, 12, 24, 12);
+        column.append(&group(
+            &gettext("Pictogram"),
+            &[
+                self.glyph_row.upcast_ref(),
+                self.text_row.upcast_ref(),
+                self.tint_row.upcast_ref(),
+                self.suggestions_row.upcast_ref(),
+            ],
         ));
-        content.append(&self.text_row);
-        gtk::Popover::builder().child(&content).build()
+        column.append(&group(
+            &gettext("Colors"),
+            &[
+                palette_row(&gettext("Folder Tint"), &self.folder_tint_palette).upcast_ref(),
+                palette_row(&gettext("Pictogram Color"), &self.color_palette).upcast_ref(),
+            ],
+        ));
+        column.append(&group(
+            &gettext("Size and Position"),
+            &[
+                row_of(&self.size_slider.row).upcast_ref(),
+                row_of(&self.x_slider.row).upcast_ref(),
+                row_of(&self.y_slider.row).upcast_ref(),
+            ],
+        ));
+        self.fill_badge();
+        column.append(&group("", &[self.badge_row.upcast_ref()]));
+        column.append(&wrapped_label(&hint, &["caption", "dim-label"]));
+        adw::Clamp::builder()
+            .maximum_size(600)
+            .tightening_threshold(480)
+            .child(&column)
+            .build()
     }
 
-    fn badge_card(&mut self) -> gtk::Box {
-        let subtitle = wrapped_label(
-            &gettext(
-                "A small colored disc with its own pictogram, next to the central one or on its own",
-            ),
-            &["caption", "dim-label"],
-        );
-        subtitle.set_max_width_chars(60);
-        let titles = vertical(2);
-        titles.set_hexpand(true);
-        titles.set_valign(gtk::Align::Center);
-        titles.append(&label(&gettext("Corner Badge"), &["heading"]));
-        titles.append(&subtitle);
-        name_for_readers(&self.badge_switch, &gettext("Corner Badge"));
-        let header = horizontal(10);
-        set_margins(&header, 8, 8, 12);
-        header.append(&titles);
-        header.append(&self.badge_switch);
-        self.badge_glyph_label.set_hexpand(true);
-        let chip = horizontal(8);
-        chip.append(&self.badge_glyph_label);
-        chip.append(&self.badge_choose_button);
-        let (corners, buttons) = corner_buttons();
-        self.badge_corners = buttons;
-        self.badge_details = stacked(&[
-            &labelled_row(&gettext("Badge Pictogram"), &chip),
-            &labelled_row(&gettext("Corner"), &corners),
-            &labelled_row(&gettext("Badge Color"), &self.badge_palette.root),
-            &self.badge_size_slider.row,
-        ]);
-        let card = vertical(0);
-        card.add_css_class("card");
-        card.append(&header);
-        card.append(&self.badge_divider);
-        card.append(&self.badge_details);
-        card
+    fn fill_badge(&self) {
+        self.badge_glyph_row.add_prefix(&self.badge_glyph_image);
+        self.badge_glyph_row.add_suffix(&self.badge_choose_button);
+        let corner = plain_row(&gettext("Corner"));
+        corner.add_suffix(&self.badge_corners);
+        self.badge_row.add_row(&self.badge_glyph_row);
+        self.badge_row.add_row(&corner);
+        self.badge_row
+            .add_row(&palette_row(&gettext("Badge Color"), &self.badge_palette));
+        self.badge_row.add_row(&row_of(&self.badge_size_slider.row));
     }
 
-    fn styles_button(&self) -> gtk::MenuButton {
+    fn fill_styles(&self) {
         let placeholder = gtk::Label::new(Some(&gettext("No saved styles yet")));
         placeholder.add_css_class("dim-label");
         set_margins(&placeholder, 12, 12, 0);
@@ -575,48 +552,19 @@ impl Editor {
         content.append(&scrolled);
         content.append(&self.save_style_button);
         self.styles_popover.set_child(Some(&content));
-        gtk::MenuButton::builder()
-            .label(gettext("Styles"))
-            .popover(&self.styles_popover)
-            .direction(gtk::ArrowType::Up)
-            .build()
-    }
-
-    fn action_buttons(&self) -> gtk::Box {
-        self.remove_button.set_halign(gtk::Align::Start);
-        self.remove_button.add_css_class("destructive-action");
-        self.remove_button.add_css_class("flat");
-        self.apply_button.add_css_class("suggested-action");
-        let group = adw::WrapBox::builder()
-            .child_spacing(8)
-            .line_spacing(8)
-            .align(1.0)
-            .hexpand(true)
-            .build();
-        group.append(&self.styles_button());
-        group.append(&self.reset_button);
-        group.append(&self.apply_button);
-        let buttons = horizontal(8);
-        buttons.append(&self.remove_button);
-        buttons.append(&group);
-        buttons
     }
 
     fn connect(self: &Rc<Self>) {
-        let sending = [
-            (&self.choose_button, Event::ChooseGlyph),
-            (&self.badge_choose_button, Event::ChooseBadgeGlyph),
-            (&self.browse_button, Event::BrowseGlyph),
-            (&self.apply_button, Event::Apply),
-            (&self.remove_button, Event::Remove),
-        ];
-        for (button, event) in sending {
-            button.connect_clicked(clone!(
-                #[weak(rename_to = this)]
-                self,
-                move |_| this.send(event.clone())
-            ));
-        }
+        self.choose_button.connect_clicked(clone!(
+            #[weak(rename_to = this)]
+            self,
+            move |_| this.send(Event::ChooseGlyph)
+        ));
+        self.badge_choose_button.connect_clicked(clone!(
+            #[weak(rename_to = this)]
+            self,
+            move |_| this.send(Event::ChooseBadgeGlyph)
+        ));
         self.save_style_button.connect_clicked(clone!(
             #[weak(rename_to = this)]
             self,
@@ -633,12 +581,11 @@ impl Editor {
         self.clear_glyph_button.connect_clicked(clone!(
             #[weak(rename_to = this)]
             self,
-            move |_| this.replace_draft(Draft::without_glyph)
-        ));
-        self.reset_button.connect_clicked(clone!(
-            #[weak(rename_to = this)]
-            self,
-            move |_| this.replace_draft(Draft::with_default_appearance)
+            move |_| {
+                if let Some(draft) = this.draft() {
+                    this.show(draft.without_glyph());
+                }
+            }
         ));
         self.tint_row.connect_active_notify(clone!(
             #[weak(rename_to = this)]
@@ -653,25 +600,48 @@ impl Editor {
             self,
             move |entry| this.on_text_changed(entry)
         ));
-        self.badge_switch.connect_active_notify(clone!(
+        self.badge_row.connect_enable_expansion_notify(clone!(
             #[weak(rename_to = this)]
             self,
-            move |switch| this.on_badge_switch(switch.is_active())
+            move |row| this.on_badge_switch(row.enables_expansion())
         ));
-        for (corner, button) in &self.badge_corners {
-            let corner = *corner;
-            button.connect_toggled(clone!(
-                #[weak(rename_to = this)]
-                self,
-                move |button| {
-                    if button.is_active() {
-                        this.update(|draft| draft.badge_corner = corner.to_owned());
-                    }
+        self.badge_corners.connect_active_name_notify(clone!(
+            #[weak(rename_to = this)]
+            self,
+            move |group| {
+                if let Some(corner) = group.active_name() {
+                    this.update(|draft| draft.badge_corner = corner.into());
                 }
-            ));
-        }
+            }
+        ));
+        self.connect_sources();
         self.connect_gestures();
-        self.connect_wide_layout();
+        self.connect_layouts();
+    }
+
+    fn connect_sources(self: &Rc<Self>) {
+        let file = gio::SimpleAction::new("file", None);
+        file.connect_activate(clone!(
+            #[weak(rename_to = this)]
+            self,
+            move |_, _| this.send(Event::BrowseGlyph)
+        ));
+        let letters = gio::SimpleAction::new("letters", None);
+        letters.connect_activate(clone!(
+            #[weak(rename_to = this)]
+            self,
+            move |_, _| this.write_letters()
+        ));
+        let actions = gio::SimpleActionGroup::new();
+        actions.add_action(&file);
+        actions.add_action(&letters);
+        self.root.insert_action_group("glyph", Some(&actions));
+    }
+
+    pub fn write_letters(&self) {
+        self.writing.set(true);
+        self.text_row.set_visible(true);
+        self.text_row.grab_focus();
     }
 
     fn connect_gestures(self: &Rc<Self>) {
@@ -730,22 +700,52 @@ impl Editor {
         self.big.add_controller(wheel);
     }
 
-    fn connect_wide_layout(self: &Rc<Self>) {
-        let bin = self.root.last_child().and_downcast::<adw::BreakpointBin>();
-        let (Some(bin), Some(wide)) = (bin, breakpoint(WIDE_CONDITION)) else {
-            return;
+    fn connect_layouts(self: &Rc<Self>) {
+        if let Some(stacked) = breakpoint(STACKED_CONDITION) {
+            stacked.connect_apply(clone!(
+                #[weak(rename_to = this)]
+                self,
+                move |_| this.arrange(true, COMPACT_SIZE)
+            ));
+            stacked.connect_unapply(clone!(
+                #[weak(rename_to = this)]
+                self,
+                move |_| this.arrange(false, BIG_SIZE)
+            ));
+            self.bin.add_breakpoint(stacked);
+        }
+        if let Some(wide) = breakpoint(WIDE_CONDITION) {
+            wide.connect_apply(clone!(
+                #[weak(rename_to = this)]
+                self,
+                move |_| this.set_preview_size(WIDE_BIG_SIZE)
+            ));
+            wide.connect_unapply(clone!(
+                #[weak(rename_to = this)]
+                self,
+                move |_| this.set_preview_size(BIG_SIZE)
+            ));
+            self.bin.add_breakpoint(wide);
+        }
+    }
+
+    fn arrange(&self, stacked: bool, size: i32) {
+        self.stacked.set(stacked);
+        let (body, preview) = if stacked {
+            (gtk::Orientation::Vertical, gtk::Orientation::Horizontal)
+        } else {
+            (gtk::Orientation::Horizontal, gtk::Orientation::Vertical)
         };
-        wide.connect_apply(clone!(
-            #[weak(rename_to = this)]
-            self,
-            move |_| this.set_preview_size(WIDE_BIG_SIZE)
-        ));
-        wide.connect_unapply(clone!(
-            #[weak(rename_to = this)]
-            self,
-            move |_| this.set_preview_size(BIG_SIZE)
-        ));
-        bin.add_breakpoint(wide);
+        self.body.set_orientation(body);
+        self.preview.set_orientation(preview);
+        self.refresh_note();
+        self.set_preview_size(size);
+    }
+
+    fn refresh_note(&self) {
+        self.preview_note
+            .set_visible(self.blocked.get() || !self.stacked.get());
+        self.sizes.set_visible(!self.blocked.get());
     }
 
     fn set_preview_size(&self, size: i32) {
@@ -808,73 +808,62 @@ impl Editor {
 
     pub fn load(&self, draft: Draft, shown: &Shown<'_>) {
         self.loading.set(true);
+        self.writing.set(false);
         self.status.set(shown.status.unwrap_or(Status::Ok));
-        self.name_label.set_text(&folder_name(&draft.folder));
-        self.path_label.set_text(&display_path(&draft.folder));
-        self.path_label
-            .set_tooltip_text(Some(&folder_tooltip(&draft.folder)));
         self.draft.replace(Some(draft.clone()));
         self.show_draft(&draft);
         self.banner.set_title(shown.banner.unwrap_or_default());
         self.banner.set_button_label(shown.banner_action);
         self.banner.set_revealed(shown.banner.is_some());
-        self.apply_button.set_label(&gettext("Apply"));
-        let remove = gettext("Remove Icon");
-        self.remove_button
-            .set_label(shown.remove_label.unwrap_or(&remove));
-        self.remove_button
-            .set_visible(shown.existing || shown.remove_label.is_some());
-        set_class(&self.remove_button, "destructive-action", shown.existing);
         self.loading.set(false);
-        self.refresh_actions();
-    }
-
-    pub fn show_batch(&self, names: &[String], removable: usize) {
-        let count = names.len();
-        self.name_label
-            .set_text(&count_text("%d folder", "%d folders", count));
-        self.path_label.set_text(&names.join(", "));
-        self.path_label.set_tooltip_text(Some(&names.join("\n")));
-        self.apply_button.set_label(&count_text(
-            "Apply to %d Folder",
-            "Apply to %d Folders",
-            count,
-        ));
-        self.remove_button.set_label(&if removable > 0 {
-            count_text("Remove %d Icon", "Remove %d Icons", removable)
-        } else {
-            gettext("Remove Icon")
-        });
-        self.remove_button.add_css_class("destructive-action");
-        self.remove_button.set_visible(removable > 0);
-    }
-
-    fn icon_name(&self, name: &str) -> String {
-        (self.icon_sets)().display_name(name, Language::current())
     }
 
     fn glyph_text(&self, draft: &Draft) -> String {
         let filled = |text: &Option<String>| text.clone().filter(|text| !text.is_empty());
         if let Some(name) = filled(&draft.glyph_name) {
-            return self.icon_name(&name);
+            return (self.pictograms.name)(&name);
         }
         if let Some(file) = filled(&draft.glyph_file) {
             return folder_name(Path::new(&file));
         }
         match filled(&draft.glyph_text) {
-            Some(text) => format!("“{text}”"),
+            Some(text) => fill(&gettext("“%s”"), &[("%s", &text)]),
             None => gettext("No pictogram chosen"),
         }
     }
 
+    fn show_glyph(&self, draft: &Draft) {
+        self.glyph_row.set_title(&self.glyph_text(draft));
+        let named = draft.glyph_name.as_deref();
+        match named.and_then(|name| (self.pictograms.image)(name)) {
+            Some(image) => self.glyph_image.set_paintable(Some(&image)),
+            None => self
+                .glyph_image
+                .set_icon_name(Some(if draft.glyph_file.is_some() {
+                    "document-open-symbolic"
+                } else {
+                    "insert-text-symbolic"
+                })),
+        }
+        self.glyph_image
+            .set_visible(draft.has_glyph() || self.writing.get());
+        self.text_row
+            .set_visible(self.writing.get() || draft.glyph_text.is_some());
+        self.tint_row.set_visible(draft.glyph_file.is_some());
+        self.clear_glyph_button
+            .set_visible(draft.has_glyph() && draft.badge_on);
+        for (name, button) in self.suggestions.borrow().iter() {
+            set_class(button, "flat", named != Some(name));
+        }
+    }
+
     fn show_draft(&self, draft: &Draft) {
-        self.glyph_label.set_text(&self.glyph_text(draft));
         let text = draft.glyph_text.as_deref().unwrap_or_default();
         if self.text_row.text() != text {
             self.text_row.set_text(text);
         }
+        self.show_glyph(draft);
         self.tint_row.set_active(draft.tint);
-        self.tint_row.set_sensitive(draft.glyph_file.is_some());
         self.folder_tint_palette
             .set_state(draft.folder_tint_mode, &draft.folder_tint);
         self.color_palette.set_state(draft.color_mode, &draft.color);
@@ -883,21 +872,21 @@ impl Editor {
     }
 
     fn show_badge(&self, draft: &Draft) {
-        self.badge_switch.set_active(draft.badge_on);
-        self.badge_glyph_label.set_text(&match &draft.badge_glyph {
-            Some(name) => self.icon_name(name),
+        self.badge_row.set_enable_expansion(draft.badge_on);
+        self.badge_row.set_expanded(draft.badge_on);
+        let name = draft.badge_glyph.as_deref();
+        self.badge_glyph_row.set_subtitle(&match name {
+            Some(name) => (self.pictograms.name)(name),
             None => gettext("No pictogram chosen"),
         });
+        let image = name.and_then(|name| (self.pictograms.image)(name));
+        self.badge_glyph_image.set_paintable(image.as_ref());
         self.badge_palette
             .set_state(ColorMode::Custom, &draft.badge_color);
-        let mut corners = self.badge_corners.iter();
-        if let Some((_, button)) = corners.find(|(corner, _)| *corner == draft.badge_corner) {
-            button.set_active(true);
-        }
+        self.badge_corners
+            .set_active_name(Some(&draft.badge_corner));
         self.badge_size_slider
             .set_value(to_percent(draft.badge_size));
-        self.badge_details.set_visible(draft.badge_on);
-        self.badge_divider.set_visible(draft.badge_on);
     }
 
     fn show_sliders(&self, draft: &Draft) {
@@ -908,16 +897,11 @@ impl Editor {
 
     pub fn show(&self, draft: Draft) {
         self.loading.set(true);
+        self.writing.set(false);
         self.draft.replace(Some(draft.clone()));
         self.show_draft(&draft);
         self.loading.set(false);
         self.emit_change();
-    }
-
-    fn replace_draft(&self, change: fn(&Draft) -> Draft) {
-        if let Some(draft) = self.draft() {
-            self.show(change(&draft));
-        }
     }
 
     pub fn set_accent_color(&self, color: &str) {
@@ -934,25 +918,29 @@ impl Editor {
         while let Some(child) = self.suggestions_box.first_child() {
             self.suggestions_box.remove(&child);
         }
+        let chosen = self.draft().and_then(|draft| draft.glyph_name);
+        let mut buttons = Vec::new();
         for suggestion in suggestions {
             let image = gtk::Image::from_paintable(Some(&suggestion.paintable));
             image.set_pixel_size(SUGGESTION_SIZE);
-            let button = with_classes(
-                gtk::Button::builder()
-                    .tooltip_text(&suggestion.label)
-                    .child(&image)
-                    .build(),
-                &["flat"],
-            );
+            let button = gtk::Button::builder()
+                .tooltip_text(&suggestion.label)
+                .child(&image)
+                .build();
+            set_class(&button, "flat", chosen.as_ref() != Some(&suggestion.name));
             name_for_readers(&button, &suggestion.label);
             let name = suggestion.name.clone();
             button.connect_clicked(clone!(
                 #[weak(rename_to = this)]
                 self,
+                #[strong]
+                name,
                 move |_| this.send(Event::PickSuggestion(name.clone()))
             ));
             self.suggestions_box.append(&button);
+            buttons.push((name, button));
         }
+        self.suggestions.replace(buttons);
         self.suggestions_row.set_visible(!suggestions.is_empty());
     }
 
@@ -962,26 +950,24 @@ impl Editor {
             picture.set_paintable(small.get(index));
         }
         self.preview_note.set_text(note);
+        self.blocked.set(big.is_none());
+        self.refresh_note();
     }
 
-    pub fn set_blocked(&self, blocked: bool) {
-        self.blocked.set(blocked);
-        self.refresh_actions();
-    }
-
-    fn refresh_actions(&self) {
+    pub fn can_apply(&self) -> bool {
         let draft = self.draft.borrow();
-        let is = |check: fn(&Draft) -> bool| draft.as_ref().is_some_and(check);
-        let usable = self.status.get() != Status::FolderMissing && !self.blocked.get();
-        self.apply_button
-            .set_sensitive(usable && is(Draft::is_ready));
-        self.clear_glyph_button.set_sensitive(is(Draft::has_glyph));
-        self.reset_button
-            .set_sensitive(is(|draft| !draft.has_default_appearance()));
+        let is_ready = draft.as_ref().is_some_and(Draft::is_ready);
+        is_ready && self.status.get() != Status::FolderMissing && !self.blocked.get()
+    }
+
+    pub fn can_reset(&self) -> bool {
+        let draft = self.draft.borrow();
+        draft
+            .as_ref()
+            .is_some_and(|draft| !draft.has_default_appearance())
     }
 
     fn emit_change(&self) {
-        self.refresh_actions();
         if let Some(draft) = self.draft() {
             self.send(Event::Changed(Box::new(draft)));
         }
@@ -1007,7 +993,7 @@ impl Editor {
         }
     }
 
-    fn on_text_changed(&self, entry: &gtk::Entry) {
+    fn on_text_changed(&self, entry: &adw::EntryRow) {
         let Some(draft) = self.draft().filter(|_| !self.loading.get()) else {
             return;
         };
@@ -1018,8 +1004,8 @@ impl Editor {
             return;
         }
         let draft = draft.with_glyph_text(&text);
-        self.glyph_label.set_text(&self.glyph_text(&draft));
-        self.tint_row.set_sensitive(false);
+        self.writing.set(true);
+        self.show_glyph(&draft);
         self.draft.replace(Some(draft));
         self.emit_change();
     }
@@ -1035,20 +1021,8 @@ impl Editor {
         self.draft.replace(Some(draft.clone()));
         self.loading.set(true);
         self.show_badge(&draft);
+        self.show_glyph(&draft);
         self.loading.set(false);
         self.emit_change();
     }
-}
-
-fn action_bar(manager_name: &str, buttons: &gtk::Box) -> gtk::Box {
-    let hint = fill(
-        &gettext("After applying, press F5 in %s if the icon does not show up."),
-        &[("%s", manager_name)],
-    );
-    let bar = vertical(6);
-    set_margins(&bar, 6, 10, 16);
-    bar.add_css_class("toolbar");
-    bar.append(&wrapped_label(&hint, &["caption", "dim-label"]));
-    bar.append(buttons);
-    bar
 }

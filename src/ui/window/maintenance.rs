@@ -3,13 +3,13 @@ use std::rc::Rc;
 use adw::prelude::*;
 use gtk::glib::{self, clone};
 
-use super::MainWindow;
-use super::folders::{failure_lines, name_of};
+use super::folders::{failure_lines, folders_text, name_of};
+use super::{MainWindow, Regeneration};
 use crate::i18n::{count_text, fill, gettext};
 use crate::reports::{Customized, Problem, RegenerationReport, Repair};
-use crate::ui::dialogs::{Question, alert, choose, set_accept};
+use crate::ui::dialogs::alert;
 use crate::ui::messages::{report_lines, status_label};
-use crate::ui::widgets::{label, vertical, wrapped_label};
+use crate::ui::widgets::{choice_header, set_margins, vertical, vertical_scroll, wrapped_label};
 
 const REPAIRS: [Repair; 3] = [Repair::Regenerate, Repair::TakeBack, Repair::Forget];
 
@@ -23,39 +23,37 @@ fn repair_text(action: Repair) -> String {
     }
 }
 
-fn repair_choices(problems: &[Problem]) -> (gtk::Box, Checks) {
-    let content = vertical(6);
+fn repair_choices(problems: &[Problem], content: &gtk::Box) -> Checks {
     let mut checks = Checks::new();
     for action in REPAIRS {
-        let mut group = problems
+        let mut concerned = problems
             .iter()
             .filter(|problem| problem.action == action)
             .peekable();
-        let Some(first) = group.peek() else {
+        let Some(first) = concerned.peek() else {
             continue;
         };
         let title = status_label(first.status).unwrap_or_default();
-        let title = label(&title, &["heading"]);
-        title.set_margin_top(8);
-        content.append(&title);
-        for problem in group {
-            let name = label(&name_of(&problem.folder), &[]);
-            name.set_ellipsize(gtk::pango::EllipsizeMode::Middle);
-            let text = vertical(0);
-            text.append(&name);
-            text.append(&wrapped_label(
-                &repair_text(action),
-                &["dim-label", "caption"],
-            ));
+        let group = adw::PreferencesGroup::builder().title(title).build();
+        for problem in concerned {
             let check = gtk::CheckButton::builder()
                 .active(action == Repair::Regenerate)
-                .child(&text)
+                .valign(gtk::Align::Center)
                 .build();
-            content.append(&check);
+            let row = adw::ActionRow::builder()
+                .title(name_of(&problem.folder))
+                .use_markup(false)
+                .subtitle(repair_text(action))
+                .tooltip_text(&problem.folder)
+                .activatable_widget(&check)
+                .build();
+            row.add_prefix(&check);
+            group.add(&row);
             checks.push((problem.folder.clone(), check));
         }
+        content.append(&group);
     }
-    (content, checks)
+    checks
 }
 
 fn checked(checks: &Checks) -> Vec<String> {
@@ -63,26 +61,24 @@ fn checked(checks: &Checks) -> Vec<String> {
     active.map(|(folder, _)| folder.clone()).collect()
 }
 
-fn show_checked(dialog: &adw::AlertDialog, checks: &Checks) {
+fn show_checked(button: &gtk::Button, checks: &Checks) {
     let count = checked(checks).len();
-    let label = if count > 0 {
+    button.set_label(&if count > 0 {
         count_text("Repair %d Folder", "Repair %d Folders", count)
     } else {
         gettext("Repair")
-    };
-    set_accept(dialog, &label, count > 0);
+    });
+    button.set_sensitive(count > 0);
 }
 
 impl MainWindow {
     pub(super) fn update_banners(&self, items: &[Customized]) {
-        let is_outdated = !self.service.outdated(items).is_empty();
-        self.layout.outdated_banner.set_revealed(is_outdated);
-        let count = self.service.problems(items).len();
-        if count > 0 {
-            let title = count_text("%d folder to check", "%d folders to check", count);
-            self.layout.problems_banner.set_title(&title);
+        {
+            let mut alerts = self.alerts.borrow_mut();
+            alerts.outdated = !self.service.outdated(items).is_empty();
+            alerts.problems = self.service.problems(items).len();
         }
-        self.layout.problems_banner.set_revealed(count > 0);
+        self.refresh_notice();
     }
 
     pub(super) fn refresh_banners(&self) {
@@ -97,50 +93,52 @@ impl MainWindow {
         let problems = self.service.problems(&items);
         if problems.is_empty() {
             self.toast(&gettext("Nothing needs to be repaired."));
-            self.layout.problems_banner.set_revealed(false);
+            self.update_banners(&items);
             return;
         }
-        let question = Question {
-            heading: &gettext("Repair Folders"),
-            body: &gettext(
-                "Choose what Custicon should do. Nothing is changed until you click Repair.",
-            ),
-            accept: &gettext("Repair"),
-            is_destructive: false,
-        };
-        let dialog = question.dialog();
-        let (content, checks) = repair_choices(&problems);
-        let scrolled = gtk::ScrolledWindow::builder()
-            .hscrollbar_policy(gtk::PolicyType::Never)
-            .propagate_natural_height(true)
-            .max_content_height(320)
-            .child(&content)
+        let dialog = adw::Dialog::builder()
+            .title(gettext("Repair Folders"))
+            .content_width(480)
+            .follows_content_size(false)
             .build();
-        dialog.set_extra_child(Some(&scrolled));
-        show_checked(&dialog, &checks);
-        let boxes: Vec<gtk::CheckButton> = checks.iter().map(|(_, check)| check.clone()).collect();
-        let checks = Rc::new(checks);
-        for check in boxes {
+        let (header, accept) = choice_header(&dialog, &gettext("Repair"), &gettext("Cancel"));
+        let content = vertical(18);
+        set_margins(&content, 12, 18, 18);
+        content.append(&wrapped_label(
+            &gettext("Choose what Custicon should do. Nothing is changed until you click Repair."),
+            &[],
+        ));
+        let checks = Rc::new(repair_choices(&problems, &content));
+        let scrolled = vertical_scroll(&content);
+        scrolled.set_propagate_natural_height(true);
+        let view = adw::ToolbarView::new();
+        view.add_top_bar(&header);
+        view.set_content(Some(&scrolled));
+        dialog.set_child(Some(&view));
+        show_checked(&accept, &checks);
+        for (_, check) in checks.iter() {
             let known = Rc::downgrade(&checks);
             check.connect_toggled(clone!(
                 #[weak]
-                dialog,
+                accept,
                 move |_| {
                     if let Some(checks) = known.upgrade() {
-                        show_checked(&dialog, &checks);
+                        show_checked(&accept, &checks);
                     }
                 }
             ));
         }
-        choose(
-            &dialog,
-            &self.window,
-            clone!(
-                #[weak(rename_to = this)]
-                self,
-                move || this.repair(&checked(&checks))
-            ),
-        );
+        accept.connect_clicked(clone!(
+            #[weak(rename_to = this)]
+            self,
+            #[weak]
+            dialog,
+            move |_| {
+                dialog.close();
+                this.repair(&checked(&checks));
+            }
+        ));
+        dialog.present(Some(&self.window));
     }
 
     fn repair(self: &Rc<Self>, folders: &[String]) {
@@ -148,6 +146,7 @@ impl MainWindow {
         let Some(report) = self.try_or_alert(&heading, self.service.repair(folders)) else {
             return;
         };
+        self.drop_drafts(&report.forgotten);
         let failed = report.failed.as_slice();
         let repaired = report.regenerated.len() + report.taken_back.len();
         self.toast(&fill(
@@ -188,9 +187,15 @@ impl MainWindow {
             return;
         }
         self.service.refresh_themes();
-        let waiting = (entries.into_iter(), RegenerationReport::default());
-        self.regeneration.replace(Some(waiting));
-        self.layout.regenerate_button.set_sensitive(false);
+        let total = entries.len();
+        self.regeneration.replace(Some(Regeneration {
+            waiting: entries.into_iter(),
+            report: RegenerationReport::default(),
+            total,
+        }));
+        self.enable_regeneration(false);
+        self.refresh_notice();
+        self.layout.show_progress(0, total);
         let source = glib::idle_add_local(clone!(
             #[weak(rename_to = this)]
             self,
@@ -202,26 +207,41 @@ impl MainWindow {
     }
 
     fn regeneration_step(self: &Rc<Self>) -> glib::ControlFlow {
-        if let Some((waiting, report)) = self.regeneration.borrow_mut().as_mut()
-            && let Some(entry) = waiting.next()
+        if let Some(running) = self.regeneration.borrow_mut().as_mut()
+            && let Some(entry) = running.waiting.next()
         {
-            self.service.regenerate(&entry, report);
+            self.service.regenerate(&entry, &mut running.report);
+            let done = running.total - running.waiting.len();
+            self.layout.show_progress(done, running.total);
             return glib::ControlFlow::Continue;
         }
         self.regeneration_source.take();
-        self.layout.regenerate_button.set_sensitive(true);
-        if let Some((_, report)) = self.regeneration.take() {
-            if self.has_unsaved_changes() {
+        self.enable_regeneration(true);
+        self.layout.progress.set_reveal_child(false);
+        if let Some(finished) = self.regeneration.take() {
+            if self.batch.borrow().is_some() {
                 self.reload_rows(None);
             } else {
                 self.reload(None);
             }
-            self.show_regeneration(&report);
+            self.show_regeneration(&finished.report);
         }
         glib::ControlFlow::Break
     }
 
     pub fn show_regeneration(&self, report: &RegenerationReport) {
+        if report.skipped.is_empty() && report.failed.as_slice().is_empty() {
+            self.toast(&match report.updated.len() {
+                0 => gettext("Nothing needed to be updated."),
+                count => folders_text(
+                    "%(count)d icon updated. Press F5 in %(manager)s to see the changes.",
+                    "%(count)d icons updated. Press F5 in %(manager)s to see the changes.",
+                    count,
+                    &self.manager,
+                ),
+            });
+            return;
+        }
         let lines = report_lines(report);
         let mut body = if lines.is_empty() {
             gettext("Nothing needed to be updated.")

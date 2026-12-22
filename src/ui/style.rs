@@ -14,6 +14,12 @@ const STYLE: &str = "
   min-height: 24px;
   border-radius: 99px;
 }
+.change-mark {
+  min-width: 8px;
+  min-height: 8px;
+  border-radius: 99px;
+  background-color: @accent_bg_color;
+}
 .theme-chip {
   padding: 0;
   min-width: 34px;

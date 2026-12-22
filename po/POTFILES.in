@@ -9,6 +9,7 @@ src/ui/messages.rs
 src/ui/palette.rs
 src/ui/picker.rs
 src/ui/sets.rs
+src/ui/window/folderbar.rs
 src/ui/window/folders.rs
 src/ui/window/layout.rs
 src/ui/window/library.rs

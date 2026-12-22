@@ -25,7 +25,19 @@ use crate::ui::window::{MainWindow, Pictogram};
 
 type Outcome<T> = Result<T, Box<dyn Error>>;
 
-const SCREENS: [&str; 32] = [
+const SCREENS: [&str; 44] = [
+    "removed",
+    "folder",
+    "styles",
+    "letters",
+    "file",
+    "waiting",
+    "progress",
+    "shortcuts",
+    "narrowlist",
+    "narrowpicker",
+    "narrowchoosing",
+    "narrowdark",
     "main",
     "empty",
     "picker",
@@ -59,7 +71,12 @@ const SCREENS: [&str; 32] = [
     "colorpicker",
     "colorpickerdark",
 ];
-const DIALOG_SCREENS: [&str; 18] = [
+const DIALOG_SCREENS: [&str; 23] = [
+    "folder",
+    "styles",
+    "shortcuts",
+    "narrowpicker",
+    "removed",
     "repair",
     "sets",
     "setedit",
@@ -79,7 +96,13 @@ const DIALOG_SCREENS: [&str; 18] = [
     "menu",
     "menudark",
 ];
-const DARK_SCREENS: [&str; 4] = ["dark", "darkpicker", "menudark", "colorpickerdark"];
+const DARK_SCREENS: [&str; 5] = [
+    "narrowdark",
+    "dark",
+    "darkpicker",
+    "menudark",
+    "colorpickerdark",
+];
 const SETTLE: Duration = Duration::from_millis(1500);
 const DIALOG_SETTLE: Duration = Duration::from_millis(3200);
 const STEP: Duration = Duration::from_millis(600);
@@ -225,10 +248,8 @@ fn change_draft(main: &MainWindow, change: impl Fn(&Draft) -> Draft) {
 
 fn show_badge(main: &Rc<MainWindow>) {
     let editor = &main.editor;
-    editor.badge_switch.set_active(true);
-    if let Some((_, corner)) = editor.badge_corners.iter().find(|(name, _)| *name == "br") {
-        corner.set_active(true);
-    }
+    editor.badge_row.set_enable_expansion(true);
+    editor.badge_corners.set_active_name(Some("br"));
     editor.badge_palette.choose(Swatch::Color("#e62d42"));
     glib::timeout_add_local_once(
         STEP * 3,
@@ -236,7 +257,7 @@ fn show_badge(main: &Rc<MainWindow>) {
             #[strong]
             main,
             move || {
-                let position = main.editor.scrolled.vadjustment();
+                let position = main.editor.settings.vadjustment();
                 position.set_value(position.upper());
             }
         ),
@@ -252,7 +273,7 @@ fn show_picker(main: &Rc<MainWindow>, set: &'static str, query: &'static str) {
             main,
             move || {
                 if let Some(picker) = main.picker.borrow().upgrade() {
-                    picker.set_toggle.set_active_name(Some(set));
+                    picker.show_collection(set);
                     picker.search.set_text(query);
                 }
             }
@@ -270,7 +291,7 @@ fn show_sets(main: &Rc<MainWindow>, expand: bool) {
                 main,
                 move || {
                     if let Some(sets) = main.sets.borrow().upgrade() {
-                        sets.expand_all();
+                        sets.open_set("mes-icones");
                     }
                 }
             ),
@@ -327,8 +348,37 @@ fn show_later(screen: &str, main: &Rc<MainWindow>, demo: &Demo) {
             main.add_folders(&demo.batch());
             change_draft(main, star);
         }
-        "choosing" => show_choosing(main, demo),
-        "confirm" => main.confirm_remove(),
+        "narrowpicker" => {
+            main.choose_glyph(Pictogram::Center);
+            if let Some(picker) = main.picker.borrow().upgrade() {
+                picker.split.set_show_content(false);
+            }
+        }
+        "choosing" | "narrowchoosing" => show_choosing(main, demo),
+        "confirm" => {
+            show_choosing(main, demo);
+            main.ask_removal();
+        }
+        "removed" => main.ask_removal(),
+        "folder" => main.layout.bar.menu_button.popup(),
+        "styles" => main.editor.styles_button.popup(),
+        "letters" => {
+            main.editor.write_letters();
+            main.editor.text_row.set_text("ÉT");
+        }
+        "file" => {
+            let logo = resources().join(PHOSPHOR).join("flower.svg");
+            let logo = logo.to_string_lossy().into_owned();
+            change_draft(main, |draft| draft.with_glyph_file(&logo));
+        }
+        "waiting" => {
+            change_draft(main, star);
+            main.reload(Some(&demo.key("Photos")));
+        }
+        "progress" => main.layout.show_progress(2, 4),
+        "shortcuts" => {
+            let _ = gtk::prelude::WidgetExt::activate_action(&main.window, "win.shortcuts", None);
+        }
         "menu" | "menudark" => {
             if let Some(button) = main.layout.visible_menu() {
                 button.popup();
@@ -365,7 +415,7 @@ fn force_scheme(screen: &str) {
 
 fn arrange(screen: &'static str, main: &Rc<MainWindow>, demo: &Rc<Demo>) {
     let (width, height) = match screen {
-        "narrow" => (400, 720),
+        "narrow" | "narrowlist" | "narrowpicker" | "narrowchoosing" | "narrowdark" => (380, 720),
         "badge" | "badgeonly" => (1000, 768),
         _ => (1000, 720),
     };
@@ -381,11 +431,10 @@ fn arrange(screen: &'static str, main: &Rc<MainWindow>, demo: &Rc<Demo>) {
         "new" => main.add_folder(&demo.folder("Vidéos")),
         _ => main.reload(Some(&demo.key("Projets"))),
     }
-    if screen == "narrow" {
-        main.layout.split.set_show_content(true);
-    }
+    let shows_folder = !matches!(screen, "narrowlist" | "narrowchoosing");
+    main.layout.split.set_show_content(shows_folder);
     if screen == "toast" {
-        main.toast_acknowledged("Icon applied to “Projets”. Press F5 in Nautilus to see it.");
+        main.toast("Icon applied to “Projets”. Press F5 in Nautilus to see it.");
     }
     glib::timeout_add_local_once(
         STEP,

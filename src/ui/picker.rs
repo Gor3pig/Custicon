@@ -16,15 +16,18 @@ use crate::themes::IconTheme;
 use crate::ui::symbolic::SymbolicSvg;
 use crate::ui::widgets::{
     breakpoint, choice_header, horizontal, keep_until_closed, name_for_readers, set_margins,
-    short_label, vertical, vertical_scroll, with_classes, wrapped_label,
+    short_label, vertical, vertical_scroll, with_classes,
 };
 
 pub const THEME: &str = "theme";
+pub const SUGGESTED: &str = "suggested";
+pub const RECENT: &str = "recent";
+pub const FAVORITES: &str = "favorites";
 
 const CELL_SIZE: i32 = 24;
 const CELL_MARGIN: i32 = 10;
 const CHOSEN_SIZE: i32 = 28;
-const SIDEBAR_WIDTH: i32 = 200;
+const SIDEBAR_WIDTH: f64 = 200.0;
 const SEARCH_DELAY: Duration = Duration::from_millis(150);
 const NARROW_CONDITION: &str = "max-width: 560sp";
 
@@ -41,14 +44,16 @@ pub struct Request {
     pub on_chosen: Box<dyn Fn(&str)>,
 }
 
-struct Section {
-    root: gtk::Box,
-    flow: gtk::FlowBox,
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Collection {
+    key: String,
+    title: String,
+    begins_group: bool,
 }
 
 pub struct Picker {
     pub dialog: adw::Dialog,
-    pub set_toggle: adw::ToggleGroup,
+    pub split: adw::NavigationSplitView,
     pub search: gtk::SearchEntry,
     pub choose_button: gtk::Button,
     pub favorite_button: gtk::ToggleButton,
@@ -59,9 +64,11 @@ pub struct Picker {
     model: gtk::StringList,
     selection: gtk::SingleSelection,
     grid: gtk::GridView,
-    suggested: Section,
-    recent: Section,
-    favorite: Section,
+    list: gtk::ListBox,
+    collections: Vec<Collection>,
+    suggested: Vec<String>,
+    recent: Vec<String>,
+    back: gtk::Button,
     selection_image: gtk::Image,
     selection_label: gtk::Label,
     selected: RefCell<Option<String>>,
@@ -134,26 +141,43 @@ fn capitalized(text: &str) -> String {
         .collect()
 }
 
-fn section(title: &str) -> Section {
-    let flow = gtk::FlowBox::builder()
-        .selection_mode(gtk::SelectionMode::None)
-        .max_children_per_line(4)
-        .min_children_per_line(3)
-        .homogeneous(true)
-        .column_spacing(4)
-        .row_spacing(4)
-        .build();
-    let root = vertical(6);
-    root.append(&wrapped_label(title, &["caption-heading", "dim-label"]));
-    root.append(&flow);
-    Section { root, flow }
-}
-
 fn exists(request: &Request, name: &str) -> bool {
     match request.sets.for_name(name) {
         Some(icon_set) => icon_set.file(name).is_ok(),
         None => request.theme.glyph_file(name).is_ok(),
     }
+}
+
+fn collections(request: &Request, has_suggestions: bool, language: Language) -> Vec<Collection> {
+    let mut found = Vec::new();
+    let mut add = |key: &str, title: String, begins_group: bool| {
+        found.push(Collection {
+            key: key.to_owned(),
+            title,
+            begins_group,
+        });
+    };
+    if has_suggestions {
+        let title = fill(
+            &gettext("Suggestions for “%s”"),
+            &[("%s", &request.folder_name)],
+        );
+        add(SUGGESTED, title, false);
+    }
+    add(RECENT, gettext("Recent"), false);
+    add(FAVORITES, gettext("Favorites"), false);
+    add(THEME, gettext("Icon theme"), true);
+    add(PHOSPHOR, "Phosphor".to_owned(), false);
+    add(EMOJI, gettext("Emoji"), false);
+    add(BRANDS, gettext("Brands"), false);
+    for (index, icon_set) in request.sets.user_sets().iter().enumerate() {
+        add(
+            icon_set.key(),
+            icon_set.title(language).to_owned(),
+            index == 0,
+        );
+    }
+    found
 }
 
 fn favorite_tooltip(is_favorite: bool) -> String {
@@ -182,21 +206,25 @@ impl Picker {
             .title(gettext("Choose a Pictogram"))
             .content_width(780)
             .content_height(640)
+            .width_request(330)
+            .height_request(300)
             .build();
         let (header, choose_button) =
             choice_header(&dialog, &gettext("Choose"), &gettext("Cancel"));
         let model = gtk::StringList::new(&[]);
-        let suggestions_title = fill(
-            &gettext("Suggestions for “%s”"),
-            &[("%s", &request.folder_name)],
-        );
+        let language = Language::current();
         let selection = gtk::SingleSelection::builder()
             .model(&model)
             .autoselect(false)
             .can_unselect(true)
             .build();
         let picker = Rc::new(Self {
-            set_toggle: adw::ToggleGroup::new(),
+            split: adw::NavigationSplitView::builder()
+                .min_sidebar_width(SIDEBAR_WIDTH)
+                .max_sidebar_width(SIDEBAR_WIDTH)
+                .show_content(true)
+                .vexpand(true)
+                .build(),
             search: gtk::SearchEntry::builder()
                 .placeholder_text(gettext(
                     "Search by name, in English or French (example: camera, musique)",
@@ -205,13 +233,13 @@ impl Picker {
             choose_button,
             favorite_button: with_classes(
                 gtk::ToggleButton::builder()
-                    .icon_name("starred-symbolic")
+                    .icon_name("non-starred-symbolic")
                     .valign(gtk::Align::Center)
                     .tooltip_text(favorite_tooltip(false))
                     .build(),
                 &["flat"],
             ),
-            language: Language::current(),
+            language,
             category_row: gtk::DropDown::builder()
                 .model(&gtk::StringList::new(&[]))
                 .valign(gtk::Align::Center)
@@ -228,9 +256,18 @@ impl Picker {
                 .build(),
             model,
             selection,
-            suggested: section(&suggestions_title),
-            recent: section(&gettext("Recent")),
-            favorite: section(&gettext("Favorites")),
+            list: gtk::ListBox::builder()
+                .selection_mode(gtk::SelectionMode::Single)
+                .css_classes(["navigation-sidebar"])
+                .build(),
+            collections: collections(&request, !suggestions.is_empty(), language),
+            suggested: suggestions,
+            recent,
+            back: gtk::Button::builder()
+                .icon_name("go-previous-symbolic")
+                .tooltip_text(gettext("Back"))
+                .visible(false)
+                .build(),
             selection_image: gtk::Image::builder().pixel_size(CHOSEN_SIZE).build(),
             selection_label: short_label(&["heading"], pango::EllipsizeMode::End),
             selected: RefCell::new(None),
@@ -247,9 +284,6 @@ impl Picker {
         });
         picker.build(&header);
         picker.refresh_categories();
-        picker.fill(&picker.suggested, &suggestions);
-        picker.fill(&picker.recent, &recent);
-        picker.fill(&picker.favorite, &picker.favorites.borrow());
         picker.set_selected(picker.request.current.as_deref());
         picker.connect();
         picker.populate();
@@ -258,69 +292,82 @@ impl Picker {
     }
 
     fn build(&self, header: &adw::HeaderBar) {
-        self.add_toggles();
+        self.fill_collections();
         name_for_readers(&self.favorite_button, &gettext("Favorites"));
+        name_for_readers(&self.category_row, &gettext("Category"));
+        header.pack_start(&self.back);
         let row = horizontal(10);
-        row.append(&self.set_toggle);
         row.append(&self.category_row);
         row.append(&self.status);
         let tools = vertical(8);
-        set_margins(&tools, 6, 8, 14);
+        set_margins(&tools, 6, 8, 12);
         tools.append(&self.search);
         tools.append(&row);
-        let sections = vertical(12);
-        set_margins(&sections, 10, 10, 12);
-        for section in [&self.suggested, &self.recent, &self.favorite] {
-            sections.append(&section.root);
-        }
-        let sidebar = gtk::ScrolledWindow::builder()
-            .hscrollbar_policy(gtk::PolicyType::Never)
-            .width_request(SIDEBAR_WIDTH)
-            .child(&sections)
-            .build();
-        let scrolled = vertical_scroll(&self.grid);
-        scrolled.set_hexpand(true);
-        let body = horizontal(0);
-        body.set_vexpand(true);
-        body.append(&sidebar);
-        body.append(&gtk::Separator::new(gtk::Orientation::Vertical));
-        body.append(&scrolled);
         self.selection_label.set_hexpand(true);
         let footer = horizontal(10);
         set_margins(&footer, 8, 8, 14);
         footer.append(&self.selection_image);
         footer.append(&self.selection_label);
         footer.append(&self.favorite_button);
-        let page = vertical(0);
-        page.append(&tools);
-        page.append(&body);
-        page.append(&gtk::Separator::new(gtk::Orientation::Horizontal));
-        page.append(&footer);
+        let results = adw::ToolbarView::new();
+        results.add_top_bar(&tools);
+        results.set_content(Some(&vertical_scroll(&self.grid)));
+        let title = gettext("Choose a Pictogram");
+        self.split.set_sidebar(Some(&adw::NavigationPage::new(
+            &vertical_scroll(&self.list),
+            &title,
+        )));
+        self.split
+            .set_content(Some(&adw::NavigationPage::new(&results, &title)));
         let view = adw::ToolbarView::new();
         view.add_top_bar(header);
-        view.set_content(Some(&page));
+        view.set_content(Some(&self.split));
+        view.add_bottom_bar(&footer);
+        view.set_bottom_bar_style(adw::ToolbarStyle::RaisedBorder);
         self.dialog.set_child(Some(&view));
         if let Some(narrow) = breakpoint(NARROW_CONDITION) {
-            narrow.add_setter(&sidebar, "visible", Some(&false.to_value()));
+            narrow.add_setter(&self.split, "collapsed", Some(&true.to_value()));
             self.dialog.add_breakpoint(narrow);
         }
         self.dialog.set_focus(Some(&self.search));
     }
 
-    fn add_toggles(&self) {
-        let add = |name: &str, label: &str| {
-            let toggle = adw::Toggle::builder().name(name).label(label).build();
-            self.set_toggle.add(toggle);
-        };
-        add(THEME, &gettext("Icon theme"));
-        add(PHOSPHOR, "Phosphor");
-        add(EMOJI, &gettext("Emoji"));
-        add(BRANDS, &gettext("Brands"));
-        for icon_set in self.request.sets.user_sets() {
-            add(icon_set.key(), icon_set.title(self.language));
+    fn fill_collections(&self) {
+        for collection in &self.collections {
+            let title = short_label(&[], pango::EllipsizeMode::End);
+            title.set_text(&collection.title);
+            let row = gtk::ListBoxRow::builder()
+                .child(&title)
+                .tooltip_text(&collection.title)
+                .build();
+            self.list.append(&row);
         }
-        self.set_toggle
-            .set_active_name(Some(self.active.borrow().as_str()));
+        let begins: Vec<bool> = self
+            .collections
+            .iter()
+            .map(|collection| collection.begins_group)
+            .collect();
+        self.list.set_header_func(move |row, _| {
+            let index = usize::try_from(row.index()).ok();
+            let begins = index.and_then(|index| begins.get(index)).copied();
+            let line = gtk::Separator::new(gtk::Orientation::Horizontal);
+            row.set_header(begins.unwrap_or_default().then_some(&line));
+        });
+        let active = self.active.borrow().clone();
+        self.show_collection(&active);
+    }
+
+    pub fn show_collection(&self, key: &str) {
+        let mut known = self.collections.iter();
+        let position = known.position(|collection| collection.key == key);
+        let row = position
+            .and_then(|position| i32::try_from(position).ok())
+            .and_then(|position| self.list.row_at_index(position));
+        self.list.select_row(row.as_ref());
+    }
+
+    pub fn collection(&self) -> String {
+        self.active.borrow().clone()
     }
 
     fn connect(self: &Rc<Self>) {
@@ -329,17 +376,40 @@ impl Picker {
             self,
             move |_| this.schedule_search()
         ));
-        self.set_toggle.connect_active_name_notify(clone!(
+        self.list.connect_row_selected(clone!(
             #[weak(rename_to = this)]
             self,
-            move |group| {
-                let name = group.active_name().map(String::from);
-                this.active
-                    .replace(name.unwrap_or_else(|| THEME.to_owned()));
-                this.refresh_categories();
-                this.populate();
+            move |_, row| {
+                let chosen = row.and_then(|row| usize::try_from(row.index()).ok());
+                if let Some(chosen) = chosen.and_then(|index| this.collections.get(index)) {
+                    this.active.replace(chosen.key.clone());
+                    this.refresh_categories();
+                    this.populate();
+                }
             }
         ));
+        self.list.connect_row_activated(clone!(
+            #[weak(rename_to = this)]
+            self,
+            move |_, _| this.split.set_show_content(true)
+        ));
+        self.back.connect_clicked(clone!(
+            #[weak(rename_to = this)]
+            self,
+            move |_| this.split.set_show_content(false)
+        ));
+        for property in ["collapsed", "show-content"] {
+            self.split.connect_notify_local(
+                Some(property),
+                clone!(
+                    #[weak(rename_to = this)]
+                    self,
+                    move |split, _| this
+                        .back
+                        .set_visible(split.is_collapsed() && split.shows_content())
+                ),
+            );
+        }
         self.category_row.connect_selected_notify(clone!(
             #[weak(rename_to = this)]
             self,
@@ -442,32 +512,6 @@ impl Picker {
         found
     }
 
-    fn fill(self: &Rc<Self>, section: &Section, names: &[String]) {
-        section.flow.remove_all();
-        for name in names {
-            let image = gtk::Image::builder().pixel_size(CELL_SIZE).build();
-            image.set_paintable(self.paintable(name, CELL_SIZE).as_ref());
-            let label = self.label_of(name);
-            let button = with_classes(
-                gtk::Button::builder()
-                    .tooltip_text(&label)
-                    .child(&image)
-                    .build(),
-                &["flat"],
-            );
-            name_for_readers(&button, &label);
-            button.connect_clicked(clone!(
-                #[weak(rename_to = this)]
-                self,
-                #[strong]
-                name,
-                move |_| this.pick(&name)
-            ));
-            section.flow.append(&button);
-        }
-        section.root.set_visible(!names.is_empty());
-    }
-
     fn refresh_categories(&self) {
         let categories = {
             let active = self.active.borrow();
@@ -520,19 +564,42 @@ impl Picker {
         self.timer.replace(Some(source));
     }
 
-    fn search_names(&self, query: &str) -> Vec<String> {
-        let active = self.active.borrow();
-        let is_theme = *active == THEME;
+    fn kept_names(&self, collection: &str) -> Option<Vec<String>> {
+        match collection {
+            SUGGESTED => Some(self.suggested.clone()),
+            RECENT => Some(self.recent.clone()),
+            FAVORITES => Some(self.favorites.borrow().clone()),
+            _ => None,
+        }
+    }
+
+    fn filter_kept(&self, mut names: Vec<String>, query: &str) -> Vec<String> {
+        if query.trim().is_empty() {
+            return names;
+        }
+        let mut found: HashMap<String, HashSet<String>> = HashMap::new();
+        names.retain(|name| {
+            let icon_set = self.request.sets.for_name(name);
+            let key = icon_set.map_or(THEME, |icon_set| icon_set.key());
+            found
+                .entry(key.to_owned())
+                .or_insert_with(|| self.find_names(key, query).into_iter().collect())
+                .contains(name)
+        });
+        names
+    }
+
+    fn find_names(&self, collection: &str, query: &str) -> Vec<String> {
         let find = |query: &str| {
-            if is_theme {
+            if collection == THEME {
                 self.request.theme.symbolic_names(query, usize::MAX)
             } else {
                 self.request
                     .sets
-                    .search(&active, query, usize::MAX, Rank::Tag)
+                    .search(collection, query, usize::MAX, Rank::Tag)
             }
         };
-        let fragments = match active.as_str() {
+        let fragments = match collection {
             THEME => english_fragments(query, THEME_KEYWORDS),
             PHOSPHOR => english_fragments(query, PHOSPHOR_KEYWORDS),
             _ => Vec::new(),
@@ -543,6 +610,15 @@ impl Picker {
             let more = find(fragment);
             names.extend(more.into_iter().filter(|name| seen.insert(name.clone())));
         }
+        names
+    }
+
+    fn search_names(&self, query: &str) -> Vec<String> {
+        let active = self.active.borrow();
+        if let Some(known) = self.kept_names(&active) {
+            return self.filter_kept(known, query);
+        }
+        let mut names = self.find_names(&active, query);
         if let Some(category) = self.category.borrow().as_deref()
             && let Some(icon_set) = self.request.sets.get(&active)
         {
@@ -594,12 +670,24 @@ impl Picker {
         let was_loading = self.loading.replace(true);
         self.favorite_button.set_active(is_favorite);
         self.loading.set(was_loading);
-        self.favorite_button
-            .set_tooltip_text(Some(&favorite_tooltip(is_favorite)));
-        let label = name.map(|name| self.label_of(name)).unwrap_or_default();
+        self.show_favorite(is_favorite);
+        let label = name.map_or_else(
+            || gettext("No pictogram chosen"),
+            |name| self.label_of(name),
+        );
         self.selection_label.set_text(&label);
         let paintable = name.and_then(|name| self.paintable(name, CHOSEN_SIZE));
         self.selection_image.set_paintable(paintable.as_ref());
+    }
+
+    fn show_favorite(&self, is_favorite: bool) {
+        self.favorite_button
+            .set_tooltip_text(Some(&favorite_tooltip(is_favorite)));
+        self.favorite_button.set_icon_name(if is_favorite {
+            "starred-symbolic"
+        } else {
+            "non-starred-symbolic"
+        });
     }
 
     pub fn pick(&self, name: &str) {
@@ -628,9 +716,11 @@ impl Picker {
         if wanted {
             favorites.insert(0, name);
         }
-        self.fill(&self.favorite, &favorites);
         self.favorites.replace(favorites);
-        button.set_tooltip_text(Some(&favorite_tooltip(wanted)));
+        if *self.active.borrow() == FAVORITES {
+            self.populate();
+        }
+        self.show_favorite(wanted);
     }
 
     fn choose(&self) {

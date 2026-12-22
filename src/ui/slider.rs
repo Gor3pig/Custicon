@@ -4,9 +4,10 @@ use gtk::glib::{self, clone};
 use gtk::prelude::*;
 
 use crate::ui::format::{number_text, parse_percent};
-use crate::ui::widgets::{horizontal, label, name_for_readers, set_margins};
+use crate::ui::widgets::{horizontal, name_for_readers, set_margins, wrapped_label};
 
-pub const LABEL_WIDTH: i32 = 9;
+const LABEL_WIDTH: i32 = 9;
+const LABEL_LIMIT: i32 = 12;
 
 const STEP: f64 = 0.5;
 const PAGE: f64 = 5.0;
@@ -26,8 +27,9 @@ impl Slider {
         marked: bool,
         on_changed: impl Fn(f64) + 'static,
     ) -> Rc<Self> {
-        let heading = label(title, &["heading"]);
+        let heading = wrapped_label(title, &[]);
         heading.set_width_chars(LABEL_WIDTH);
+        heading.set_max_width_chars(LABEL_LIMIT);
         let adjustment = gtk::Adjustment::new(value, lower, upper, STEP, PAGE, 0.0);
         let scale = gtk::Scale::builder()
             .orientation(gtk::Orientation::Horizontal)

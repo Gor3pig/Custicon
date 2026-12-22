@@ -19,6 +19,18 @@ pub fn display_path(path: &Path) -> String {
     }
 }
 
+pub fn folder_tooltip(folder: &Path) -> String {
+    if folder.is_symlink()
+        && let Ok(target) = folder.canonicalize()
+    {
+        return fill(
+            &gettext("Link to %s"),
+            &[("%s", &target.display().to_string())],
+        );
+    }
+    folder.display().to_string()
+}
+
 pub fn folder_name(path: &Path) -> String {
     path.file_name()
         .unwrap_or(path.as_os_str())

@@ -1,5 +1,4 @@
 use std::cell::{Cell, RefCell};
-use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -19,27 +18,34 @@ use crate::ui::dialogs::{Question, alert, alert_error};
 use crate::ui::format::folder_name;
 use crate::ui::symbolic::{SymbolicSvg, clear_cache};
 use crate::ui::widgets::{
-    horizontal, keep_until_closed, set_margins, vertical, vertical_scroll, with_classes,
-    wrapped_label,
+    group, horizontal, keep_until_closed, name_for_readers, set_margins, vertical, vertical_scroll,
+    with_classes, wrapped_label,
 };
 
 const MAX_SHOWN: usize = 100;
 const THUMBNAIL: i32 = 28;
-const DIALOG_WIDTH: i32 = 720;
-const DIALOG_HEIGHT: i32 = 680;
+const DIALOG_WIDTH: i32 = 560;
+const DIALOG_HEIGHT: i32 = 600;
 
 pub struct SetsDialog {
     pub dialog: adw::Dialog,
     window: gtk::Window,
     service: Rc<Service>,
     on_changed: Box<dyn Fn()>,
-    list: gtk::ListBox,
-    add_button: gtk::Button,
+    navigation: adw::NavigationView,
+    list: adw::PreferencesGroup,
+    rows: RefCell<Vec<adw::ActionRow>>,
+    add_button: adw::ButtonRow,
+    adding: adw::Spinner,
     busy: Cell<bool>,
-    opened: RefCell<HashSet<String>>,
-    rows: RefCell<HashMap<String, adw::ExpanderRow>>,
-    icon_rows: RefCell<HashMap<String, Vec<gtk::Widget>>>,
-    searches: RefCell<HashMap<String, String>>,
+    page: RefCell<Option<Rc<SetPage>>>,
+}
+
+struct SetPage {
+    info: SetInfo,
+    page: adw::NavigationPage,
+    search: gtk::SearchEntry,
+    icons: gtk::ListBox,
 }
 
 impl fmt::Debug for SetsDialog {
@@ -47,7 +53,6 @@ impl fmt::Debug for SetsDialog {
         formatter
             .debug_struct("SetsDialog")
             .field("busy", &self.busy)
-            .field("opened", &self.opened)
             .finish_non_exhaustive()
     }
 }
@@ -144,25 +149,19 @@ impl SetsDialog {
             window: window.clone().upcast(),
             service,
             on_changed,
-            list: gtk::ListBox::builder()
-                .selection_mode(gtk::SelectionMode::None)
-                .css_classes(["boxed-list"])
-                .build(),
-            add_button: with_classes(
-                gtk::Button::builder()
-                    .label(gettext("Add a Set from a Folder…"))
-                    .halign(gtk::Align::Start)
-                    .build(),
-                &["suggested-action"],
-            ),
-            busy: Cell::new(false),
-            opened: RefCell::default(),
+            navigation: adw::NavigationView::new(),
+            list: adw::PreferencesGroup::new(),
             rows: RefCell::default(),
-            icon_rows: RefCell::default(),
-            searches: RefCell::default(),
+            add_button: adw::ButtonRow::builder()
+                .start_icon_name("list-add-symbolic")
+                .title(gettext("Add a Set from a Folder…"))
+                .build(),
+            adding: adw::Spinner::builder().visible(false).build(),
+            busy: Cell::new(false),
+            page: RefCell::default(),
         });
         sets.build();
-        sets.add_button.connect_clicked(clone!(
+        sets.add_button.connect_activated(clone!(
             #[weak]
             sets,
             move |_| sets.pick_folder()
@@ -185,163 +184,156 @@ impl SetsDialog {
                 ("%(files)d", &MAX_FILES.to_string()),
             ],
         );
-        let page = vertical(12);
+        let page = vertical(18);
         set_margins(&page, 12, 18, 18);
-        page.append(&wrapped_label(&introduction, &["dim-label"]));
+        page.append(&wrapped_label(&introduction, &[]));
         page.append(&self.list);
-        page.append(&self.add_button);
+        page.append(&group("", &[self.add_button.upcast_ref()]));
         page.append(&wrapped_label(&limits, &["caption", "dim-label"]));
         let clamp = adw::Clamp::builder()
             .maximum_size(DIALOG_WIDTH)
             .child(&page)
             .build();
+        let header = adw::HeaderBar::new();
+        header.pack_start(&self.adding);
         let view = adw::ToolbarView::new();
-        view.add_top_bar(&adw::HeaderBar::new());
+        view.add_top_bar(&header);
         view.set_content(Some(&vertical_scroll(&clamp)));
-        self.dialog.set_child(Some(&view));
-    }
-
-    pub fn expand_all(&self) {
-        let rows: Vec<adw::ExpanderRow> = self.rows.borrow().values().cloned().collect();
-        for row in rows {
-            row.set_expanded(true);
-        }
+        let main = adw::NavigationPage::new(&view, &gettext("Custom Icon Sets"));
+        self.navigation.add(&main);
+        self.dialog.set_child(Some(&self.navigation));
     }
 
     fn refresh(self: &Rc<Self>) {
-        self.list.remove_all();
-        self.rows.borrow_mut().clear();
-        self.icon_rows.borrow_mut().clear();
+        for row in self.rows.take() {
+            self.list.remove(&row);
+        }
         let sets = self.service.custom_sets();
+        let mut rows = Vec::new();
         if sets.is_empty() {
-            self.list
-                .append(&insensitive_row(&gettext("No custom set yet")));
+            rows.push(insensitive_row(&gettext("No custom set yet")));
         }
         for info in sets {
-            self.add_set_row(Rc::new(info));
+            let row = adw::ActionRow::builder()
+                .title(&info.name)
+                .use_markup(false)
+                .subtitle(icons_text(info.count))
+                .activatable(true)
+                .build();
+            row.add_suffix(&gtk::Image::from_icon_name("go-next-symbolic"));
+            row.connect_activated(clone!(
+                #[weak(rename_to = this)]
+                self,
+                move |_| this.open_set(&info.slug)
+            ));
+            rows.push(row);
         }
+        for row in &rows {
+            self.list.add(row);
+        }
+        self.rows.replace(rows);
+        self.list.set_sensitive(!self.busy.get());
         self.add_button.set_sensitive(!self.busy.get());
     }
 
-    fn add_set_row(self: &Rc<Self>, info: Rc<SetInfo>) {
-        let row = adw::ExpanderRow::builder()
-            .title(glib::markup_escape_text(&info.name))
-            .subtitle(icons_text(info.count))
-            .build();
-        let remove = with_classes(
-            gtk::Button::builder()
-                .label(gettext("Remove Set"))
-                .valign(gtk::Align::Center)
-                .build(),
-            &["destructive-action"],
-        );
-        remove.connect_clicked(clone!(
-            #[weak(rename_to = this)]
-            self,
-            #[strong]
-            info,
-            move |_| this.confirm_remove(&info)
-        ));
-        row.add_suffix(&remove);
-        row.add_row(&self.set_tools(&info));
-        self.rows
-            .borrow_mut()
-            .insert(info.slug.clone(), row.clone());
-        row.connect_expanded_notify(clone!(
-            #[weak(rename_to = this)]
-            self,
-            #[strong]
-            info,
-            move |row| {
-                if row.is_expanded() {
-                    this.opened.borrow_mut().insert(info.slug.clone());
-                    this.fill_icons(&info);
-                } else {
-                    this.opened.borrow_mut().remove(&info.slug);
-                }
-            }
-        ));
-        self.list.append(&row);
-        let is_open = self.opened.borrow().contains(&info.slug);
-        if is_open {
-            row.set_expanded(true);
-        }
-    }
-
-    fn set_tools(self: &Rc<Self>, info: &Rc<SetInfo>) -> gtk::Box {
-        let add = gtk::Button::with_label(&gettext("Add Icons…"));
-        add.add_css_class("suggested-action");
-        add.connect_clicked(clone!(
-            #[weak(rename_to = this)]
-            self,
-            #[strong]
-            info,
-            move |_| this.pick_files(&info)
-        ));
+    pub fn open_set(self: &Rc<Self>, slug: &str) {
+        let mut sets = self.service.custom_sets().into_iter();
+        let Some(info) = sets.find(|info| info.slug == slug) else {
+            return;
+        };
         let search = gtk::SearchEntry::builder()
             .placeholder_text(gettext("Search in this set"))
             .hexpand(true)
             .build();
-        if let Some(text) = self.searches.borrow().get(&info.slug) {
-            search.set_text(text);
-        }
-        search.connect_search_changed(clone!(
-            #[weak(rename_to = this)]
-            self,
-            #[strong]
-            info,
-            move |entry| {
-                let text = String::from(entry.text());
-                this.searches.borrow_mut().insert(info.slug.clone(), text);
-                this.fill_icons(&info);
-            }
-        ));
+        let add = with_classes(
+            gtk::Button::builder().label(gettext("Add Icons…")).build(),
+            &["suggested-action"],
+        );
         let tools = horizontal(8);
-        set_margins(&tools, 8, 8, 12);
-        tools.append(&add);
         tools.append(&search);
-        tools
+        tools.append(&add);
+        let icons = gtk::ListBox::builder()
+            .selection_mode(gtk::SelectionMode::None)
+            .css_classes(["boxed-list"])
+            .build();
+        let remove = with_classes(
+            adw::ButtonRow::builder()
+                .title(gettext("Remove Set"))
+                .build(),
+            &["destructive-action"],
+        );
+        let content = vertical(18);
+        set_margins(&content, 12, 18, 18);
+        content.append(&tools);
+        content.append(&icons);
+        content.append(&group("", &[remove.upcast_ref()]));
+        let clamp = adw::Clamp::builder()
+            .maximum_size(DIALOG_WIDTH)
+            .child(&content)
+            .build();
+        let view = adw::ToolbarView::new();
+        view.add_top_bar(&adw::HeaderBar::new());
+        view.set_content(Some(&vertical_scroll(&clamp)));
+        let page = Rc::new(SetPage {
+            page: adw::NavigationPage::new(&view, &info.name),
+            info,
+            search,
+            icons,
+        });
+        let act = |run: fn(&Rc<Self>, &SetInfo)| {
+            let (this, shown) = (Rc::downgrade(self), Rc::downgrade(&page));
+            move || {
+                if let (Some(this), Some(shown)) = (this.upgrade(), shown.upgrade()) {
+                    run(&this, &shown.info);
+                }
+            }
+        };
+        let adding = act(Self::pick_files);
+        add.connect_clicked(move |_| adding());
+        let removing = act(Self::confirm_remove);
+        remove.connect_activated(move |_| removing());
+        let searching = act(|this, _| this.fill_icons());
+        page.search.connect_search_changed(move |_| searching());
+        self.navigation.push(&page.page);
+        self.page.replace(Some(page));
+        self.fill_icons();
     }
 
-    fn fill_icons(self: &Rc<Self>, info: &Rc<SetInfo>) {
-        let Some(row) = self.rows.borrow().get(&info.slug).cloned() else {
+    fn fill_icons(self: &Rc<Self>) {
+        let Some(shown) = self.page.borrow().clone() else {
             return;
         };
-        let old = self.icon_rows.borrow_mut().remove(&info.slug);
-        for old in old.into_iter().flatten() {
-            row.remove(&old);
-        }
-        let names = match self.service.set_icons(&info.slug) {
+        let names = match self.service.set_icons(&shown.info.slug) {
             Ok(names) => names,
             Err(error) => {
                 alert_error(&self.window, &gettext("Could Not Read the Set"), &error);
                 return;
             }
         };
-        let search = self.searches.borrow().get(&info.slug).cloned();
-        let needle = normalize_text(search.unwrap_or_default().trim());
+        let needle = normalize_text(shown.search.text().trim());
         let matches = |name: &&String| {
             needle.is_empty()
                 || normalize_text(&name.replace('-', " ")).contains(&needle)
                 || name.contains(&needle)
         };
-        let shown: Vec<&String> = names.iter().filter(matches).collect();
-        let mut rows: Vec<gtk::Widget> = Vec::new();
-        for name in shown.iter().take(MAX_SHOWN) {
-            rows.push(self.icon_row(info, name).upcast());
+        let found: Vec<&String> = names.iter().filter(matches).collect();
+        shown.icons.remove_all();
+        for name in found.iter().take(MAX_SHOWN) {
+            shown.icons.append(&self.icon_row(&shown.info, name));
         }
-        if shown.len() > MAX_SHOWN {
-            let more = insensitive_row(&gettext("Search to see the other icons"));
-            rows.push(more.upcast());
+        if found.is_empty() {
+            shown
+                .icons
+                .append(&insensitive_row(&gettext("No pictogram found")));
         }
-        for icon_row in &rows {
-            row.add_row(icon_row);
+        if found.len() > MAX_SHOWN {
+            shown
+                .icons
+                .append(&insensitive_row(&gettext("Search to see the other icons")));
         }
-        self.icon_rows.borrow_mut().insert(info.slug.clone(), rows);
-        row.set_subtitle(&icons_text(names.len()));
     }
 
-    fn icon_row(self: &Rc<Self>, info: &Rc<SetInfo>, name: &str) -> adw::ActionRow {
+    fn icon_row(self: &Rc<Self>, info: &SetInfo, name: &str) -> adw::ActionRow {
         let item = adw::ActionRow::builder()
             .title(glib::markup_escape_text(name))
             .build();
@@ -358,24 +350,25 @@ impl SetsDialog {
         }
         let remove = with_classes(
             gtk::Button::builder()
-                .label(gettext("Remove"))
+                .icon_name("user-trash-symbolic")
+                .tooltip_text(gettext("Remove"))
                 .valign(gtk::Align::Center)
                 .build(),
             &["flat"],
         );
+        name_for_readers(&remove, &format!("{} {name}", gettext("Remove")));
         let name = name.to_owned();
+        let info = info.clone();
         remove.connect_clicked(clone!(
             #[weak(rename_to = this)]
             self,
-            #[strong]
-            info,
             move |_| this.confirm_remove_icon(&info, &name)
         ));
         item.add_suffix(&remove);
         item
     }
 
-    fn confirm_remove_icon(self: &Rc<Self>, info: &Rc<SetInfo>, name: &str) {
+    fn confirm_remove_icon(self: &Rc<Self>, info: &SetInfo, name: &str) {
         let body = fill(
             &gettext(
                 "“%s” is removed from the set. The folders already customized with it keep their icon.",
@@ -388,17 +381,16 @@ impl SetsDialog {
             accept: &gettext("Remove"),
             is_destructive: true,
         };
-        let name = name.to_owned();
+        let (name, slug) = (name.to_owned(), info.slug.clone());
         question.ask(
             &self.window,
             clone!(
                 #[weak(rename_to = this)]
                 self,
-                #[strong]
-                info,
-                move || match this.service.remove_icon(&info.slug, &name) {
+                move || match this.service.remove_icon(&slug, &name) {
                     Ok(()) => {
-                        this.fill_icons(&info);
+                        this.fill_icons();
+                        this.refresh();
                         (this.on_changed)();
                     }
                     Err(error) => {
@@ -410,7 +402,7 @@ impl SetsDialog {
         );
     }
 
-    fn confirm_remove(self: &Rc<Self>, info: &Rc<SetInfo>) {
+    fn confirm_remove(self: &Rc<Self>, info: &SetInfo) {
         let body = fill(
             &gettext(
                 "“%s” is removed. The folders already customized with its pictograms keep their icons.",
@@ -423,17 +415,16 @@ impl SetsDialog {
             accept: &gettext("Remove"),
             is_destructive: true,
         };
+        let slug = info.slug.clone();
         question.ask(
             &self.window,
             clone!(
                 #[weak(rename_to = this)]
                 self,
-                #[strong]
-                info,
-                move || match this.service.remove_set(&info.slug) {
+                move || match this.service.remove_set(&slug) {
                     Ok(()) => {
-                        this.opened.borrow_mut().remove(&info.slug);
-                        this.searches.borrow_mut().remove(&info.slug);
+                        this.navigation.pop();
+                        this.page.replace(None);
                         this.refresh();
                         (this.on_changed)();
                     }
@@ -446,7 +437,7 @@ impl SetsDialog {
         );
     }
 
-    fn pick_files(self: &Rc<Self>, info: &Rc<SetInfo>) {
+    fn pick_files(self: &Rc<Self>, info: &SetInfo) {
         let filter = gtk::FileFilter::new();
         filter.set_name(Some(&gettext("SVG files")));
         filter.add_suffix("svg");
@@ -458,14 +449,13 @@ impl SetsDialog {
             .filters(&filters)
             .default_filter(&filter)
             .build();
+        let info = info.clone();
         chooser.open_multiple(
             Some(&self.window),
             gio::Cancellable::NONE,
             clone!(
                 #[weak(rename_to = this)]
                 self,
-                #[strong]
-                info,
                 move |result| {
                     let Ok(model) = result else {
                         return;
@@ -533,30 +523,25 @@ impl SetsDialog {
         );
     }
 
-    fn add_files(self: &Rc<Self>, info: &Rc<SetInfo>, files: Vec<PathBuf>) {
+    fn add_files(self: &Rc<Self>, info: &SetInfo, files: Vec<PathBuf>) {
         if files.is_empty() {
             return;
         }
-        let slug = info.slug.clone();
+        let (slug, name) = (info.slug.clone(), info.name.clone());
         self.run(
             move |root| customsets::add_icons(root, &slug, &files),
-            clone!(
-                #[strong]
-                info,
-                move |this, outcome| match outcome {
-                    Ok(report) => {
-                        let heading = gettext("Icons Added to “%s”");
-                        let heading = fill(&heading, &[("%s", &info.name)]);
-                        alert(&this.window, &heading, &add_report_text(&report));
-                        this.fill_icons(&info);
-                        (this.on_changed)();
-                    }
-                    Err(error) => {
-                        let heading = gettext("Could Not Add the Icons");
-                        alert_error(&this.window, &heading, &error);
-                    }
+            move |this, outcome| match outcome {
+                Ok(report) => {
+                    let heading = gettext("Icons Added to “%s”");
+                    let heading = fill(&heading, &[("%s", &name)]);
+                    alert(&this.window, &heading, &add_report_text(&report));
+                    (this.on_changed)();
                 }
-            ),
+                Err(error) => {
+                    let heading = gettext("Could Not Add the Icons");
+                    alert_error(&this.window, &heading, &error);
+                }
+            },
         );
     }
 
@@ -576,6 +561,20 @@ impl SetsDialog {
         );
     }
 
+    fn show_busy(&self, busy: bool) {
+        self.adding.set_visible(busy);
+        self.list.set_sensitive(!busy);
+        self.add_button.set_sensitive(!busy);
+        self.add_button.set_title(&if busy {
+            gettext("Adding…")
+        } else {
+            gettext("Add a Set from a Folder…")
+        });
+        if let Some(shown) = self.page.borrow().as_ref() {
+            shown.page.set_sensitive(!busy);
+        }
+    }
+
     fn run<T: Send + 'static>(
         self: &Rc<Self>,
         work: impl FnOnce(&Path) -> Result<T> + Send + 'static,
@@ -584,9 +583,7 @@ impl SetsDialog {
         if self.busy.replace(true) {
             return;
         }
-        self.add_button.set_sensitive(false);
-        self.list.set_sensitive(false);
-        self.add_button.set_label(&gettext("Adding…"));
+        self.show_busy(true);
         let root = self.service.store().sets_dir();
         let service = Rc::clone(&self.service);
         let this = Rc::clone(self);
@@ -598,10 +595,9 @@ impl SetsDialog {
             service.refresh_sets();
             clear_cache();
             this.busy.set(false);
-            this.add_button
-                .set_label(&gettext("Add a Set from a Folder…"));
-            this.list.set_sensitive(true);
+            this.show_busy(false);
             this.refresh();
+            this.fill_icons();
             finished(&this, outcome);
         });
     }

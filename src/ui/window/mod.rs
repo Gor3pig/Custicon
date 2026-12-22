@@ -1,5 +1,6 @@
+mod folderbar;
 mod folders;
-mod layout;
+pub mod layout;
 mod library;
 mod maintenance;
 mod rows;
@@ -21,13 +22,13 @@ use crate::i18n::{fill, gettext};
 use crate::iconsets::{IconSets, Language};
 use crate::preferences::WindowState;
 use crate::registry::Entry;
-use crate::reports::{RegenerationReport, Status};
+use crate::reports::{RegenerationReport, Snapshot, Status};
 use crate::service::Service;
 use crate::suggestions::suggest;
 use crate::ui::appearance::apply_color_scheme;
 use crate::ui::dialogs::{alert, alert_error};
 use crate::ui::draft::Draft;
-use crate::ui::editor::{Editor, Event, SMALL_SIZES, Shown, Suggestion};
+use crate::ui::editor::{Editor, Event, GLYPH_SIZE, Pictograms, SMALL_SIZES, Shown, Suggestion};
 use crate::ui::format::folder_name;
 use crate::ui::messages::{banner_action, describe_error, status_banner};
 use crate::ui::picker::{Picker, Request};
@@ -35,7 +36,7 @@ use crate::ui::sets::SetsDialog;
 use crate::ui::symbolic::SymbolicSvg;
 use crate::ui::textures::{texture_from_bytes, texture_from_file};
 use crate::ui::windowstate::{initial_state, screen_size};
-use layout::Layout;
+use layout::{Alerts, Layout};
 use rows::{Row, Signature};
 
 const SUGGESTION_LIMIT: usize = 6;
@@ -46,8 +47,19 @@ const TOAST_SECONDS: u32 = 8;
 
 #[derive(Debug, Clone, PartialEq)]
 enum Viewed {
-    Pending(Box<Draft>),
+    New,
     Stored(Box<Entry>, Status),
+}
+
+struct Regeneration {
+    waiting: std::vec::IntoIter<Entry>,
+    report: RegenerationReport,
+    total: usize,
+}
+
+struct Undo {
+    toast: adw::Toast,
+    folders: Vec<String>,
 }
 
 type Step = fn(&Rc<MainWindow>);
@@ -72,7 +84,9 @@ pub struct MainWindow {
     pub sets: RefCell<Weak<SetsDialog>>,
     service: Rc<Service>,
     manager: String,
-    pending: RefCell<Option<Draft>>,
+    drafts: RefCell<HashMap<String, Draft>>,
+    alerts: RefCell<Alerts>,
+    undo: RefCell<Vec<Undo>>,
     batch: RefCell<Option<Vec<PathBuf>>>,
     choosing: Cell<bool>,
     current: RefCell<Option<String>>,
@@ -85,7 +99,7 @@ pub struct MainWindow {
     suggested: RefCell<Suggested>,
     shown_error: RefCell<Option<String>>,
     preview_source: RefCell<Option<glib::SourceId>>,
-    regeneration: RefCell<Option<(std::vec::IntoIter<Entry>, RegenerationReport)>>,
+    regeneration: RefCell<Option<Regeneration>>,
     regeneration_source: RefCell<Option<glib::SourceId>>,
 }
 
@@ -94,15 +108,40 @@ impl fmt::Debug for MainWindow {
         formatter
             .debug_struct("MainWindow")
             .field("current", &self.current)
-            .field("pending", &self.pending)
+            .field("drafts", &self.drafts)
             .field("batch", &self.batch)
             .field("choosing", &self.choosing)
             .finish_non_exhaustive()
     }
 }
 
+fn pictograms(service: &Rc<Service>) -> Pictograms {
+    let (names, images) = (Rc::clone(service), Rc::clone(service));
+    Pictograms {
+        name: Box::new(move |name| names.icon_sets().display_name(name, Language::current())),
+        image: Box::new(move |name| {
+            let sets = images.icon_sets();
+            if let Some(icon_set) = sets.for_name(name) {
+                let file = icon_set.file(name).ok()?;
+                return Some(SymbolicSvg::new(&file, GLYPH_SIZE).upcast());
+            }
+            let theme = images.icon_theme(None).ok()?;
+            Some(theme.paintable(name, GLYPH_SIZE, 1).ok()?.upcast())
+        }),
+    }
+}
+
 fn as_length(length: i64) -> i32 {
     i32::try_from(length).unwrap_or(i32::MAX)
+}
+
+fn plain_toast(title: &str) -> adw::Toast {
+    adw::Toast::builder()
+        .title(title)
+        .timeout(TOAST_SECONDS)
+        .priority(adw::ToastPriority::High)
+        .use_markup(false)
+        .build()
 }
 
 impl MainWindow {
@@ -116,8 +155,7 @@ impl MainWindow {
         let manager = desktop
             .file_manager_name()
             .map_or_else(|| gettext("your file manager"), str::to_owned);
-        let sets = Rc::clone(&service);
-        let editor = Editor::new(&manager, Box::new(move || sets.icon_sets()));
+        let editor = Editor::new(&manager, pictograms(&service));
         let layout = Layout::new(&editor.root);
         let window = adw::ApplicationWindow::builder()
             .application(application)
@@ -134,7 +172,9 @@ impl MainWindow {
             sets: RefCell::default(),
             service,
             manager,
-            pending: RefCell::default(),
+            drafts: RefCell::default(),
+            alerts: RefCell::default(),
+            undo: RefCell::default(),
             batch: RefCell::default(),
             choosing: Cell::new(false),
             current: RefCell::default(),
@@ -161,7 +201,7 @@ impl MainWindow {
 
     fn connect(self: &Rc<Self>, desktop: &Desktop) {
         self.add_actions();
-        self.connect_banners(desktop);
+        self.connect_layout(desktop);
         self.connect_list();
         self.layout.add_narrow_layout(&self.window);
         self.editor.connect_event(clone!(
@@ -220,8 +260,6 @@ impl MainWindow {
     fn on_event(self: &Rc<Self>, event: Event) {
         match event {
             Event::Changed(draft) => self.on_draft_changed(*draft),
-            Event::Apply => self.apply(),
-            Event::Remove => self.confirm_remove(),
             Event::ChooseGlyph => self.choose_glyph(Pictogram::Center),
             Event::ChooseBadgeGlyph => self.choose_glyph(Pictogram::Badge),
             Event::BrowseGlyph => self.browse_glyph(),
@@ -245,24 +283,52 @@ impl MainWindow {
     }
 
     pub fn toast(&self, title: &str) {
-        self.toast_with(title, None::<(&str, fn())>);
+        self.layout.toasts.add_toast(plain_toast(title));
     }
 
-    fn toast_with<F: Fn() + 'static>(&self, title: &str, button: Option<(&str, F)>) {
-        let toast = adw::Toast::builder()
-            .title(title)
-            .timeout(TOAST_SECONDS)
-            .use_markup(false)
-            .build();
-        if let Some((label, clicked)) = button {
-            toast.set_button_label(Some(label));
-            toast.connect_button_clicked(move |_| clicked());
+    fn toast_undo(self: &Rc<Self>, title: &str, snapshots: Vec<Snapshot>) {
+        if snapshots.is_empty() {
+            self.toast(title);
+            return;
         }
+        let toast = plain_toast(title);
+        toast.set_timeout(0);
+        toast.set_button_label(Some(&gettext("Undo")));
+        let folders = snapshots
+            .iter()
+            .map(|snapshot| snapshot.entry.folder.clone())
+            .collect();
+        toast.connect_button_clicked(clone!(
+            #[weak(rename_to = this)]
+            self,
+            move |_| this.undo_removals(&snapshots)
+        ));
+        toast.connect_dismissed(clone!(
+            #[weak(rename_to = this)]
+            self,
+            move |toast| this.undo.borrow_mut().retain(|undo| undo.toast != *toast)
+        ));
+        self.undo.borrow_mut().push(Undo {
+            toast: toast.clone(),
+            folders,
+        });
         self.layout.toasts.add_toast(toast);
     }
 
-    pub fn toast_acknowledged(&self, title: &str) {
-        self.toast_with(title, Some((gettext("Got It").as_str(), || {})));
+    pub fn can_undo(&self) -> bool {
+        !self.undo.borrow().is_empty()
+    }
+
+    fn forget_undo(&self, folders: &[String]) {
+        let is_stale = |undo: &Undo| undo.folders.iter().any(|folder| folders.contains(folder));
+        let stale: Vec<adw::Toast> = {
+            let known = self.undo.borrow();
+            let stale = known.iter().filter(|undo| is_stale(undo));
+            stale.map(|undo| undo.toast.clone()).collect()
+        };
+        for toast in stale {
+            toast.dismiss();
+        }
     }
 
     fn see_in_manager(&self) -> String {
@@ -270,13 +336,6 @@ impl MainWindow {
             &gettext("Press F5 in %s to see the changes."),
             &[("%s", &self.manager)],
         )
-    }
-
-    fn is_pending(&self, key: &str) -> bool {
-        let pending = self.pending.borrow();
-        pending
-            .as_ref()
-            .is_some_and(|draft| draft.folder.as_os_str() == key)
     }
 
     fn entry(&self, key: &str) -> Option<Entry> {
@@ -290,17 +349,24 @@ impl MainWindow {
     }
 
     fn view_of(&self, key: &str) -> Option<Viewed> {
-        if self.is_pending(key) {
-            return self
-                .pending
+        match self.entry(key) {
+            Some(entry) => {
+                let status = self.service.status(&entry);
+                Some(Viewed::Stored(Box::new(entry), status))
+            }
+            None => self
+                .drafts
                 .borrow()
-                .clone()
-                .map(Box::new)
-                .map(Viewed::Pending);
+                .contains_key(key)
+                .then_some(Viewed::New),
         }
-        let entry = self.entry(key)?;
-        let status = self.service.status(&entry);
-        Some(Viewed::Stored(Box::new(entry), status))
+    }
+
+    fn shown_status(&self) -> Option<Status> {
+        match self.viewed.borrow().as_ref() {
+            Some(Viewed::Stored(_, status)) => Some(*status),
+            Some(Viewed::New) | None => None,
+        }
     }
 
     fn show_key(self: &Rc<Self>, key: &str) {
@@ -308,36 +374,34 @@ impl MainWindow {
         self.current.replace(Some(key.to_owned()));
         let viewed = self.view_of(key);
         self.viewed.replace(viewed.clone());
+        let waiting = self.drafts.borrow().get(key).cloned();
         match viewed {
-            Some(Viewed::Pending(draft)) => self.load(*draft, false, Status::Ok),
+            Some(Viewed::New) => {
+                if let Some(draft) = waiting {
+                    self.load(draft, Status::Ok);
+                }
+            }
             Some(Viewed::Stored(entry, status)) => {
-                self.load(Draft::from_entry(&entry), true, status);
+                self.load(waiting.unwrap_or_else(|| Draft::from_entry(&entry)), status);
             }
             None => {}
         }
     }
 
-    fn load(self: &Rc<Self>, draft: Draft, existing: bool, status: Status) {
-        let is_lost = matches!(status, Status::FolderMissing | Status::IconChanged);
-        let remove_label = match (is_lost, existing) {
-            (true, _) => Some(gettext("Forget This Folder")),
-            (false, false) => Some(gettext("Cancel")),
-            (false, true) => None,
-        };
+    fn load(self: &Rc<Self>, draft: Draft, status: Status) {
         let name = folder_name(&draft.folder);
         self.layout.content_page.set_title(&name);
         self.editor.load(
             draft,
             &Shown {
-                existing,
                 status: Some(status),
                 banner: status_banner(status).as_deref(),
                 banner_action: banner_action(status).as_deref(),
-                remove_label: remove_label.as_deref(),
             },
         );
         self.refresh_styles();
         self.refresh_suggestions(&name);
+        self.refresh_bar();
         self.schedule_preview();
     }
 
@@ -374,14 +438,24 @@ impl MainWindow {
     }
 
     fn on_draft_changed(self: &Rc<Self>, draft: Draft) {
+        if self.batch.borrow().is_none()
+            && let Some(key) = draft.folder.to_str()
         {
-            let mut pending = self.pending.borrow_mut();
-            if let Some(pending) = pending.as_mut()
-                && pending.folder == draft.folder
-            {
-                *pending = draft;
+            let is_stored = match self.viewed.borrow().as_ref() {
+                Some(Viewed::Stored(entry, _)) => {
+                    Draft::from_entry(entry).to_settings() == draft.to_settings()
+                }
+                Some(Viewed::New) | None => false,
+            };
+            let mut drafts = self.drafts.borrow_mut();
+            if is_stored {
+                drafts.remove(key);
+            } else {
+                drafts.insert(key.to_owned(), draft.clone());
             }
         }
+        self.refresh_marks();
+        self.refresh_bar();
         self.schedule_preview();
     }
 
@@ -411,7 +485,7 @@ impl MainWindow {
         u16::try_from(self.window.scale_factor().max(1)).unwrap_or(1)
     }
 
-    fn render_preview(&self) {
+    fn render_preview(self: &Rc<Self>) {
         let Some(draft) = self.editor.draft() else {
             return;
         };
@@ -424,15 +498,14 @@ impl MainWindow {
                 );
                 self.editor.set_accent_color(&self.service.accent_color());
                 self.editor.set_preview(Some(&big), &small, &note);
-                self.editor.set_blocked(false);
             }
             Err(error) => {
                 let message = describe_error(&error);
                 let first = message.lines().next().unwrap_or_default();
                 self.editor.set_preview(None, &[], first);
-                self.editor.set_blocked(true);
             }
         }
+        self.refresh_bar();
     }
 
     fn preview_textures(
@@ -556,22 +629,16 @@ impl MainWindow {
     }
 
     pub fn has_unsaved_changes(&self) -> bool {
-        if self.batch.borrow().is_some() {
-            return true;
-        }
-        let current = self.current.borrow().clone();
-        let (Some(draft), Some(key)) = (self.editor.draft(), current) else {
-            return false;
-        };
-        if self.is_pending(&key) {
-            return false;
-        }
-        self.entry(&key)
-            .is_none_or(|entry| Draft::from_entry(&entry) != draft)
+        let current = self.current.borrow();
+        let is_stored = self.shown_status().is_some();
+        self.batch.borrow().is_some()
+            || current
+                .as_ref()
+                .is_some_and(|key| is_stored && self.drafts.borrow().contains_key(key))
     }
 
     pub fn refresh_if_idle(self: &Rc<Self>) {
-        if self.rows.borrow().is_empty() || self.has_unsaved_changes() {
+        if self.rows.borrow().is_empty() || self.batch.borrow().is_some() {
             return;
         }
         let viewed = self.viewed.borrow().clone();

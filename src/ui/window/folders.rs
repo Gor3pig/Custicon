@@ -29,7 +29,7 @@ pub(super) fn failure_lines(failures: &[(String, String)]) -> Vec<String> {
         .collect()
 }
 
-fn folders_text(singular: &str, plural: &str, count: usize, manager: &str) -> String {
+pub(super) fn folders_text(singular: &str, plural: &str, count: usize, manager: &str) -> String {
     let number = u32::try_from(count).unwrap_or(u32::MAX);
     fill(
         &ngettext(singular, plural, number),
@@ -154,8 +154,8 @@ impl MainWindow {
             return;
         }
         self.choosing_off();
+        self.keep_batch();
         self.batch.replace(Some(resolved.clone()));
-        self.pending.replace(None);
         self.current.replace(None);
         self.reload_rows(None);
         self.reloading.set(true);
@@ -167,6 +167,7 @@ impl MainWindow {
 
     pub fn add_folder(self: &Rc<Self>, path: &Path) {
         self.choosing_off();
+        self.keep_batch();
         let folder = self.service.folder_key(path);
         let Some(folder) = folder.ok().filter(|folder| folder.to_str().is_some()) else {
             self.alert_not_accessible();
@@ -176,13 +177,14 @@ impl MainWindow {
         if self.entry(&key).is_none() {
             let appearance = self.service.remembered_appearance();
             let draft = Draft::new(folder).with_appearance(&appearance);
-            self.pending.replace(Some(draft));
+            let mut drafts = self.drafts.borrow_mut();
+            drafts.entry(key.clone()).or_insert(draft);
         }
         self.reload(Some(&key));
         self.layout.split.set_show_content(true);
     }
 
-    fn customized_in(&self, folders: &[PathBuf]) -> Vec<String> {
+    pub(super) fn customized_in(&self, folders: &[PathBuf]) -> Vec<String> {
         match self.service.store().all() {
             Ok(known) => {
                 let keys = folders.iter().filter_map(|folder| folder.to_str());
@@ -201,20 +203,30 @@ impl MainWindow {
         let Some(first) = folders.first() else {
             return;
         };
-        let appearance = self.service.remembered_appearance();
-        let draft = Draft::new(first).with_appearance(&appearance);
-        let names: Vec<String> = folders.iter().map(|folder| folder_name(folder)).collect();
-        let removable = self.customized_in(&folders).len();
+        let is_growing = self.choosing.get() && self.batch.borrow().is_some();
+        let kept = self.editor.draft().filter(|_| is_growing);
+        let draft = match kept {
+            Some(draft) => Draft {
+                folder: first.clone(),
+                ..draft
+            },
+            None => {
+                let appearance = self.service.remembered_appearance();
+                Draft::new(first).with_appearance(&appearance)
+            }
+        };
         let title = count_text("%d folder", "%d folders", folders.len());
         self.batch.replace(Some(folders));
-        self.current.replace(None);
+        self.viewed.replace(None);
         self.layout.content_page.set_title(&title);
         self.editor.load(draft, &Shown::default());
-        self.editor.show_batch(&names, removable);
         self.editor.set_suggestions(&[]);
         self.refresh_styles();
+        self.refresh_bar();
         self.schedule_preview();
-        self.layout.split.set_show_content(true);
+        if !self.choosing.get() {
+            self.layout.split.set_show_content(true);
+        }
     }
 
     pub(super) fn on_banner_action(self: &Rc<Self>) {
@@ -252,6 +264,11 @@ impl MainWindow {
         let heading = gettext("Could Not Find the Folder");
         let moved = self.service.relocate(old, folder);
         if let Some(entry) = self.try_or_alert(&heading, moved) {
+            let waiting = self.drafts.borrow_mut().remove(old);
+            if let Some(mut draft) = waiting {
+                draft.folder = PathBuf::from(&entry.folder);
+                self.drafts.borrow_mut().insert(entry.folder.clone(), draft);
+            }
             self.toast(&self.folder_text(
                 &gettext(
                     "“%(folder)s” is back in the list. Press F5 in %(manager)s to see its icon.",
@@ -278,10 +295,9 @@ impl MainWindow {
             return;
         };
         self.service.remember_appearance(&settings);
-        if self.is_pending(&entry.folder) {
-            self.pending.replace(None);
-        }
-        self.toast_acknowledged(&self.folder_text(
+        self.drafts.borrow_mut().remove(&entry.folder);
+        self.forget_undo(std::slice::from_ref(&entry.folder));
+        self.toast(&self.folder_text(
             &gettext("Icon applied to “%(folder)s”. Press F5 in %(manager)s to see it."),
             &name_of(&entry.folder),
         ));
@@ -294,12 +310,14 @@ impl MainWindow {
         if applied > 0 {
             self.service.remember_appearance(settings);
         }
+        self.drop_drafts(&report.applied);
+        self.forget_undo(&report.applied);
         self.batch.replace(None);
         self.choosing_off();
         self.reload(report.applied.first().map(String::as_str));
         let failed = report.failed.as_slice();
         if failed.is_empty() {
-            self.toast_acknowledged(&folders_text(
+            self.toast(&folders_text(
                 "Icon applied to %(count)d folder. Press F5 in %(manager)s to see it.",
                 "Icon applied to %(count)d folders. Press F5 in %(manager)s to see it.",
                 applied,
@@ -320,7 +338,7 @@ impl MainWindow {
         alert(&self.window, &heading, &lines.join("\n"));
     }
 
-    pub fn confirm_remove(self: &Rc<Self>) {
+    pub fn ask_removal(self: &Rc<Self>) {
         let batch = self.batch.borrow().clone();
         if let Some(folders) = batch {
             self.confirm_remove_batch(&folders);
@@ -329,36 +347,20 @@ impl MainWindow {
         let Some(key) = self.current.borrow().clone() else {
             return;
         };
-        if self.is_pending(&key) {
-            self.pending.replace(None);
-            self.reload(None);
+        let Some(entry) = self.entry(&key) else {
+            return;
+        };
+        let name = name_of(&key);
+        if !Self::is_lost(self.service.status(&entry)) {
+            self.remove(&key, &name);
             return;
         }
-        let entry = self.entry(&key);
-        let status = entry.map_or(Status::Ok, |entry: Entry| self.service.status(&entry));
-        let name = name_of(&key);
-        let is_lost = Self::is_lost(status);
-        let (heading, body, accept) = if is_lost {
-            (
-                gettext("Forget “%s”?"),
-                gettext(
-                    "Custicon will stop managing this folder. Its current icon is not changed.",
-                ),
-                gettext("Forget"),
-            )
-        } else {
-            (
-                gettext("Remove the Icon of “%s”?"),
-                gettext(
-                    "The folder will get back the icon it had before Custicon. Its content is not modified.",
-                ),
-                gettext("Remove"),
-            )
-        };
         let question = Question {
-            heading: &fill(&heading, &[("%s", &name)]),
-            body: &body,
-            accept: &accept,
+            heading: &fill(&gettext("Forget “%s”?"), &[("%s", &name)]),
+            body: &gettext(
+                "Custicon will stop managing this folder. Its current icon is not changed.",
+            ),
+            accept: &gettext("Forget"),
             is_destructive: true,
         };
         question.ask(
@@ -408,6 +410,11 @@ impl MainWindow {
         );
     }
 
+    pub(super) fn drop_drafts(&self, folders: &[String]) {
+        let mut drafts = self.drafts.borrow_mut();
+        drafts.retain(|key, _| !folders.contains(key));
+    }
+
     fn snapshot(&self, key: &str) -> Option<Snapshot> {
         self.service.snapshot(key).ok().flatten()
     }
@@ -419,6 +426,7 @@ impl MainWindow {
         let Some(outcome) = self.try_or_alert(&heading, removed) else {
             return;
         };
+        self.drafts.borrow_mut().remove(key);
         let named = |template: String| fill(&template, &[("%s", name)]);
         match outcome {
             Reset::Unknown => self.toast(&named(gettext("“%s” was no longer in the list."))),
@@ -442,6 +450,9 @@ impl MainWindow {
             keys.iter().filter_map(|key| self.snapshot(key)).collect();
         let folders: Vec<PathBuf> = keys.iter().map(PathBuf::from).collect();
         let report = self.service.reset_many(&folders);
+        self.drop_drafts(&report.restored);
+        self.drop_drafts(&report.kept);
+        self.drop_drafts(&report.missing);
         self.batch.replace(None);
         self.choosing_off();
         self.reload(None);
@@ -472,24 +483,14 @@ impl MainWindow {
         alert(&self.window, &gettext("Icons Removed"), &body);
     }
 
-    fn toast_undo(self: &Rc<Self>, title: &str, snapshots: Vec<Snapshot>) {
-        if snapshots.is_empty() {
-            self.toast(title);
-            return;
-        }
-        let undo = clone!(
-            #[weak(rename_to = this)]
-            self,
-            move || this.undo_removals(&snapshots)
-        );
-        self.toast_with(title, Some((gettext("Undo").as_str(), undo)));
-    }
-
-    fn undo_removals(self: &Rc<Self>, snapshots: &[Snapshot]) {
+    pub(super) fn undo_removals(self: &Rc<Self>, snapshots: &[Snapshot]) {
         let restored: Vec<Result<Entry>> = snapshots
             .iter()
             .map(|snapshot| self.service.restore(snapshot))
             .collect();
+        for entry in restored.iter().flatten() {
+            self.drafts.borrow_mut().remove(&entry.folder);
+        }
         let folders: Vec<&str> = restored
             .iter()
             .flatten()
@@ -549,7 +550,7 @@ impl MainWindow {
                     let heading = gettext("Could Not Remove the Icons");
                     let removed = this.service.reset_all();
                     if let Some(report) = this.try_or_alert(&heading, removed) {
-                        this.pending.replace(None);
+                        this.drafts.borrow_mut().clear();
                         this.reload(None);
                         this.alert_removed(&report);
                     }

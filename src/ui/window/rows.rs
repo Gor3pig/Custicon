@@ -25,6 +25,7 @@ const ICON_SIZE: u16 = 32;
 pub struct Row {
     pub key: String,
     pub check: gtk::CheckButton,
+    pub mark: gtk::Box,
     search_text: String,
     widget: gtk::ListBoxRow,
 }
@@ -32,7 +33,7 @@ pub struct Row {
 #[derive(Debug, PartialEq)]
 pub struct Signature {
     items: Vec<Customized>,
-    pending: Option<(PathBuf, Option<String>)>,
+    new: Vec<String>,
     scale: u16,
     theme: String,
 }
@@ -40,7 +41,6 @@ pub struct Signature {
 struct Content<'a> {
     texture: Option<gdk::Texture>,
     warning: Option<&'a str>,
-    is_pending: bool,
 }
 
 impl Row {
@@ -73,29 +73,37 @@ impl Row {
         text.set_hexpand(true);
         text.append(&title);
         text.append(&line);
+        let mark = gtk::Box::builder()
+            .accessible_role(gtk::AccessibleRole::Img)
+            .css_classes(["change-mark"])
+            .valign(gtk::Align::Center)
+            .margin_end(6)
+            .tooltip_text(gettext("Changes not applied"))
+            .visible(false)
+            .build();
+        name_for_readers(&mark, &gettext("Changes not applied"));
         let row = horizontal(10);
         set_margins(&row, 4, 4, 6);
         row.append(&check);
         row.append(&picture);
         row.append(&text);
+        row.append(&mark);
         let widget = gtk::ListBoxRow::builder()
             .child(&row)
             .tooltip_text(key)
             .build();
-        if content.is_pending {
-            widget.add_css_class("pending");
-        }
         Self {
             search_text: normalize_text(&format!("{name} {place}")),
             key: key.to_owned(),
             check,
+            mark,
             widget,
         }
     }
 }
 
-fn by_name(first: &Customized, second: &Customized) -> Ordering {
-    let name = |item: &Customized| folder_name(Path::new(&item.entry.folder)).to_lowercase();
+fn by_name(first: &str, second: &str) -> Ordering {
+    let name = |key: &str| folder_name(Path::new(key)).to_lowercase();
     name(first).cmp(&name(second))
 }
 
@@ -110,6 +118,7 @@ impl MainWindow {
                     return;
                 }
                 if let Some(key) = row.and_then(|row| this.key_of(row)) {
+                    this.keep_batch();
                     this.show_key(&key);
                     this.layout.split.set_show_content(true);
                 }
@@ -182,6 +191,7 @@ impl MainWindow {
             return;
         }
         if self.current.borrow().as_ref() != Some(&key) {
+            self.keep_batch();
             self.show_key(&key);
         }
         self.layout.split.set_show_content(true);
@@ -194,6 +204,9 @@ impl MainWindow {
     }
 
     fn on_choosing_toggled(self: &Rc<Self>, choosing: bool) {
+        if choosing && self.keep_batch() {
+            self.reload(None);
+        }
         self.choosing.set(choosing);
         self.layout.list.set_selection_mode(if choosing {
             gtk::SelectionMode::None
@@ -201,18 +214,20 @@ impl MainWindow {
             gtk::SelectionMode::Single
         });
         let current = self.current.borrow().clone();
-        let has_batch = self.batch.borrow().is_some();
         self.reloading.set(true);
         for row in self.rows.borrow().iter() {
             row.check.set_visible(choosing);
             let is_current = current.as_ref() == Some(&row.key);
-            row.check.set_active(choosing && is_current && !has_batch);
+            row.check.set_active(choosing && is_current);
         }
         self.reloading.set(false);
         if !choosing {
             self.batch.replace(None);
             self.reload(current.as_deref());
         }
+        self.show_chosen();
+        self.refresh_marks();
+        self.refresh_bar();
     }
 
     pub(super) fn choosing_off(&self) {
@@ -231,12 +246,16 @@ impl MainWindow {
             let checked = rows.iter().filter(|row| row.check.is_active());
             checked.map(|row| row.key.clone()).collect()
         };
+        self.show_chosen();
         match checked.as_slice() {
-            [] => {}
-            [key] => {
-                self.show_key(key);
-                self.layout.split.set_show_content(true);
+            [] => {
+                let current = self.current.borrow().clone();
+                let first = || self.rows.borrow().first().map(|row| row.key.clone());
+                if let Some(key) = current.or_else(first) {
+                    self.show_key(&key);
+                }
             }
+            [key] => self.show_key(key),
             keys => self.show_batch(keys.iter().map(PathBuf::from).collect()),
         }
     }
@@ -253,9 +272,8 @@ impl MainWindow {
 
     fn customized(&self) -> Vec<Customized> {
         match self.service.customized() {
-            Ok(mut items) => {
+            Ok(items) => {
                 self.shown_error.replace(None);
-                items.sort_by(by_name);
                 items
             }
             Err(error) => {
@@ -301,16 +319,25 @@ impl MainWindow {
         Some(key)
     }
 
+    fn new_folders(&self, items: &[Customized]) -> Vec<String> {
+        let known: HashSet<&str> = items
+            .iter()
+            .map(|item| item.entry.folder.as_str())
+            .collect();
+        let mut new: Vec<String> = self.drafts.borrow().keys().cloned().collect();
+        let batch = self.batch.borrow();
+        let folders = batch.iter().flatten();
+        new.extend(folders.filter_map(|folder| folder.to_str().map(str::to_owned)));
+        new.retain(|key| !known.contains(key.as_str()));
+        new.sort();
+        new.dedup();
+        new
+    }
+
     fn rebuild_rows(self: &Rc<Self>) {
         let items = self.customized();
-        if items.iter().any(|item| self.is_pending(&item.entry.folder)) {
-            self.pending.replace(None);
-        }
-        let pending = self.pending.borrow().clone();
         let signature = Signature {
-            pending: pending
-                .as_ref()
-                .map(|draft| (draft.folder.clone(), draft.glyph_name.clone())),
+            new: self.new_folders(&items),
             scale: self.scale(),
             theme: self.service.current_theme(),
             items,
@@ -318,32 +345,82 @@ impl MainWindow {
         let is_same =
             !self.rows.borrow().is_empty() && self.rows_shown.borrow().as_ref() == Some(&signature);
         if !is_same {
-            self.fill_rows(pending.as_ref(), &signature);
+            self.fill_rows(&signature);
         }
+        self.refresh_marks();
         self.update_banners(&signature.items);
         self.rows_shown.replace(Some(signature));
     }
 
-    fn fill_rows(self: &Rc<Self>, pending: Option<&Draft>, signature: &Signature) {
+    pub(super) fn refresh_marks(&self) {
+        let drafts = self.drafts.borrow();
+        let choosing = self.choosing.get();
+        for row in self.rows.borrow().iter() {
+            row.mark
+                .set_visible(!choosing && drafts.contains_key(&row.key));
+        }
+    }
+
+    pub fn mark_of(&self, key: &str) -> Option<bool> {
+        let rows = self.rows.borrow();
+        let row = rows.iter().find(|row| row.key == key);
+        row.map(|row| row.mark.is_visible())
+    }
+
+    pub(super) fn show_chosen(&self) {
+        let rows = self.rows.borrow();
+        let count = rows.iter().filter(|row| row.check.is_active()).count();
+        self.layout
+            .show_chosen(self.choosing.get().then_some(count));
+    }
+
+    pub(super) fn keep_batch(&self) -> bool {
+        if self.choosing.get() {
+            return false;
+        }
+        let Some(folders) = self.batch.take() else {
+            return false;
+        };
+        let Some(draft) = self.editor.draft() else {
+            return false;
+        };
+        let known = self.customized_in(&folders);
+        for folder in folders {
+            let Some(key) = folder.to_str().map(str::to_owned) else {
+                continue;
+            };
+            if draft.is_ready() || !known.contains(&key) {
+                let draft = Draft {
+                    folder,
+                    ..draft.clone()
+                };
+                self.drafts.borrow_mut().insert(key, draft);
+            }
+        }
+        self.refresh_marks();
+        true
+    }
+
+    fn fill_rows(self: &Rc<Self>, signature: &Signature) {
         self.rows.borrow_mut().clear();
         self.layout.list.remove_all();
         let scale = signature.scale;
-        if let Some(key) = pending.and_then(|draft| draft.folder.to_str()) {
+        let new = signature.new.iter().map(|key| (key.as_str(), None));
+        let known = signature.items.iter();
+        let known = known.map(|item| (item.entry.folder.as_str(), Some(item)));
+        let mut shown: Vec<(&str, Option<&Customized>)> = new.chain(known).collect();
+        shown.sort_by(|(first, _), (second, _)| by_name(first, second));
+        for (key, item) in shown {
+            let warning = item.and_then(|item| status_label(item.status));
+            let texture = match item {
+                Some(item) => self.row_texture(&item.entry.digest, scale),
+                None => self.plain_texture(scale),
+            };
             let content = Content {
-                texture: self.plain_texture(scale),
-                warning: None,
-                is_pending: true,
+                texture,
+                warning: warning.as_deref(),
             };
             self.add_row(key, &content);
-        }
-        for Customized { entry, status } in &signature.items {
-            let warning = status_label(*status);
-            let content = Content {
-                texture: self.row_texture(&entry.digest, scale),
-                warning: warning.as_deref(),
-                is_pending: false,
-            };
-            self.add_row(&entry.folder, &content);
         }
         let items = signature.items.iter();
         let used: HashSet<&str> = items.map(|item| item.entry.digest.as_str()).collect();

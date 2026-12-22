@@ -25,6 +25,7 @@ use custicon::ui::draft::{ColorMode, Draft};
 use custicon::ui::palette::Swatch;
 use custicon::ui::picker::Picker;
 use custicon::ui::symbolic::SymbolicSvg;
+use custicon::ui::window::layout::Notice;
 use custicon::ui::window::{MainWindow, Pictogram};
 use gtk::{gio, glib};
 use support::TestResult;
@@ -254,7 +255,9 @@ fn a_folder_is_added_applied_removed_and_restored(app: &adw::Application) -> Tes
     stage.settle();
     assert_eq!(stage.page(), "main");
     assert_eq!(stage.names(), ["Music"]);
-    assert!(!stage.main.editor.apply_button.is_sensitive());
+    assert!(!stage.main.layout.bar.apply.is_sensitive());
+    assert!(stage.main.layout.bar.cancel.is_visible());
+    assert_eq!(stage.main.layout.bar.removal(), None);
     assert!(stage.entry("Music")?.is_none());
     assert!(!stage.main.has_unsaved_changes());
 
@@ -262,28 +265,24 @@ fn a_folder_is_added_applied_removed_and_restored(app: &adw::Application) -> Tes
         .main
         .editor
         .show(stage.draft()?.with_glyph_name("star-symbolic"));
-    assert!(stage.main.editor.apply_button.is_sensitive());
-    stage.main.editor.apply_button.emit_clicked();
-    assert!(stage.sees_text("Icon applied to “Music”. Press F5 in Nautilus"));
-    stage.click("Got It")?;
+    assert!(stage.main.layout.bar.apply.is_sensitive());
+    stage.main.layout.bar.apply.emit_clicked();
+    assert!(stage.notified("Icon applied to “Music”. Press F5 in Nautilus"));
+    assert!(!stage.main.layout.bar.cancel.is_visible());
     let mark = read_custom_icon(&folder)?.ok_or("no icon")?;
     assert!(stage.service.store().owns_uri(&mark));
     assert!(!stage.main.has_unsaved_changes());
 
-    stage.main.confirm_remove();
-    assert!(stage.sees_text("Remove the Icon of “Music”?"));
-    stage.answer("Cancel")?;
-    assert!(stage.entry("Music")?.is_some());
-    stage.main.confirm_remove();
-    stage.answer("Remove")?;
+    stage.act("win.remove", None)?;
+    assert!(stage.main.window.visible_dialog().is_none());
     assert_eq!(read_custom_icon(&folder)?.as_deref(), Some(USER_ICON));
     assert_eq!(stage.page(), "empty");
     stage.click("Undo")?;
     assert_eq!(read_custom_icon(&folder)?, Some(mark));
     assert_eq!(stage.names(), ["Music"]);
 
-    stage.main.confirm_remove();
-    stage.answer("Remove")?;
+    stage.main.layout.toasts.dismiss_all();
+    stage.act("win.remove", None)?;
     stage.main.add_folder(&folder);
     stage.click("Undo")?;
     assert_eq!(stage.names(), ["Music"]);
@@ -293,7 +292,7 @@ fn a_folder_is_added_applied_removed_and_restored(app: &adw::Application) -> Tes
     let other = stage.folder("Later")?;
     stage.main.add_folder(&other);
     assert_eq!(stage.names(), ["Later", "Music"]);
-    stage.main.confirm_remove();
+    stage.act("win.cancel", None)?;
     assert_eq!(stage.names(), ["Music"]);
     stage.main.add_folder(&folder);
     assert_eq!(stage.names(), ["Music"]);
@@ -323,7 +322,7 @@ fn the_editor_changes_the_draft(app: &adw::Application) -> TestResult {
         (0.805, -0.125, 0.07)
     );
     assert!(stage.main.has_unsaved_changes());
-    assert!(editor.reset_button.is_sensitive());
+    assert!(editor.can_reset());
     let folder = stage.folder("Docs")?;
     stage
         .service
@@ -344,9 +343,9 @@ fn the_editor_changes_the_draft(app: &adw::Application) -> TestResult {
         assert_ne!(entry.text(), typed);
     }
 
-    editor.reset_button.emit_clicked();
+    stage.act("win.reset", None)?;
     assert!(stage.draft()?.has_default_appearance());
-    assert!(!editor.reset_button.is_sensitive());
+    assert!(!editor.can_reset());
 
     editor.folder_tint_palette.choose(Swatch::Color("#ed5b00"));
     editor.color_palette.choose(Swatch::Accent);
@@ -371,25 +370,24 @@ fn the_editor_changes_the_draft(app: &adw::Application) -> TestResult {
         (Some("ABC"), None)
     );
     editor.text_row.set_text("");
-    assert!(!editor.apply_button.is_sensitive());
+    assert!(!stage.main.layout.bar.apply.is_sensitive());
 
     let mut unfinished = stage.draft()?;
     unfinished.badge_on = true;
     assert_eq!(unfinished.to_settings().badge_color, None);
-    editor.badge_switch.set_active(true);
-    assert!(editor.apply_button.is_sensitive());
-    let (_, corner) = editor.badge_corners.first().ok_or("no corner")?;
-    corner.set_active(true);
+    editor.badge_row.set_enable_expansion(true);
+    assert!(stage.main.layout.bar.apply.is_sensitive());
+    editor.badge_corners.set_active_name(Some("tl"));
     editor.badge_palette.choose(Swatch::Color("#9141ac"));
     editor.badge_size_slider.adjustment.set_value(40.0);
     let badge = stage.draft()?.to_settings();
     assert_eq!(badge.badge_glyph.as_deref(), Some("phosphor:check"));
     assert_eq!(badge.badge_color.as_deref(), Some("#9141ac"));
     assert_eq!((badge.badge_corner.as_str(), badge.badge_size), ("tl", 0.4));
-    editor.apply_button.emit_clicked();
+    stage.main.layout.bar.apply.emit_clicked();
     let saved = stage.entry("Docs")?.ok_or("no entry")?;
     assert_eq!(Draft::from_entry(&saved), stage.draft()?);
-    editor.badge_switch.set_active(false);
+    editor.badge_row.set_enable_expansion(false);
     assert_eq!(stage.draft()?.badge_color, "#9141ac");
     assert_eq!(stage.draft()?.to_settings().badge_glyph, None);
 
@@ -397,7 +395,7 @@ fn the_editor_changes_the_draft(app: &adw::Application) -> TestResult {
     fs::write(&broken, "<svg")?;
     let broken = broken.to_string_lossy().into_owned();
     editor.show(stage.draft()?.with_glyph_file(&broken));
-    let blocked = until(|| (!editor.apply_button.is_sensitive()).then_some(()));
+    let blocked = until(|| (!stage.main.layout.bar.apply.is_sensitive()).then_some(()));
     blocked.ok_or("a broken file can be applied")?;
     Ok(())
 }
@@ -414,17 +412,17 @@ fn several_folders_are_handled_together(app: &adw::Application) -> TestResult {
     stage.settle();
     assert!(stage.notified("1 item ignored"));
     assert_eq!(
-        editor.apply_button.label().as_deref(),
+        stage.main.layout.bar.apply.label().as_deref(),
         Some("Apply to 2 Folders")
     );
     assert_eq!(
-        editor.remove_button.label().as_deref(),
-        Some("Remove 1 Icon")
+        stage.main.layout.bar.removal().as_deref(),
+        Some("Remove 1 Icon…")
     );
     assert!(stage.main.has_unsaved_changes());
-    assert!(!editor.apply_button.is_sensitive());
+    assert!(!stage.main.layout.bar.apply.is_sensitive());
     editor.show(stage.draft()?.with_glyph_name("heart-symbolic"));
-    editor.apply_button.emit_clicked();
+    stage.main.layout.bar.apply.emit_clicked();
     assert!(stage.notified("Icon applied to 2 folders"));
     for name in ["One", "Three"] {
         let settings = stage.entry(name)?.ok_or("not applied")?.settings;
@@ -438,14 +436,17 @@ fn several_folders_are_handled_together(app: &adw::Application) -> TestResult {
     assert!(check("One")?.is_active() && !check("Two")?.is_active());
     check("Two")?.set_active(true);
     assert_eq!(
-        editor.apply_button.label().as_deref(),
+        stage.main.layout.bar.apply.label().as_deref(),
         Some("Apply to 2 Folders")
     );
     check("One")?.set_active(false);
-    assert_eq!(editor.apply_button.label().as_deref(), Some("Apply"));
+    assert_eq!(
+        stage.main.layout.bar.apply.label().as_deref(),
+        Some("Apply")
+    );
     assert_eq!(stage.draft()?.folder, Path::new(&stage.key("Two")));
     check("Three")?.set_active(true);
-    editor.remove_button.emit_clicked();
+    stage.act("win.remove", None)?;
     assert!(stage.sees_text("Remove the Icons of 2 Folders?"));
     stage.answer("Remove")?;
     assert!(!toggle.is_active());
@@ -456,9 +457,10 @@ fn several_folders_are_handled_together(app: &adw::Application) -> TestResult {
     let four = stage.folder("Four")?;
     stage.main.add_folder(&four);
     toggle.set_active(true);
+    assert!(check("Four")?.is_active());
     check("One")?.set_active(true);
     editor.show(stage.draft()?.with_glyph_name("star-symbolic"));
-    editor.apply_button.emit_clicked();
+    stage.main.layout.bar.apply.emit_clicked();
     assert_eq!(stage.names(), ["Four", "One", "Three", "Two"]);
     assert!(!stage.main.has_unsaved_changes());
     stage.service.reset(&four)?;
@@ -478,7 +480,7 @@ fn several_folders_are_handled_together(app: &adw::Application) -> TestResult {
 fn problems_are_shown_and_repaired(app: &adw::Application) -> TestResult {
     let stage = Stage::new(app, "repair", &["Gone", "Kept", "Lost", "Moved"])?;
     let layout = &stage.main.layout;
-    assert!(!layout.problems_banner.is_revealed());
+    assert_eq!(layout.notice.get(), None);
     let lost = stage.entry("Lost")?.ok_or("no entry")?;
     fs::remove_file(stage.service.store().icon_path(&lost.digest))?;
     for name in ["Gone", "Kept", "Moved"] {
@@ -490,13 +492,14 @@ fn problems_are_shown_and_repaired(app: &adw::Application) -> TestResult {
     let new_place = stage.root.join("elsewhere");
     fs::rename(stage.key("Moved"), &new_place)?;
     stage.main.refresh_if_idle();
-    assert_eq!(layout.problems_banner.title(), "4 folders to check");
+    assert_eq!(layout.notice.get(), Some(Notice::Problems));
+    assert_eq!(layout.banner.title(), "4 folders to check");
     stage.main.reload(Some(&stage.key("Gone")));
     assert!(stage.sees_text("This folder no longer exists."));
-    assert!(!stage.main.editor.apply_button.is_sensitive());
+    assert!(!stage.main.layout.bar.apply.is_sensitive());
     assert_eq!(
-        stage.main.editor.remove_button.label().as_deref(),
-        Some("Forget This Folder")
+        stage.main.layout.bar.removal().as_deref(),
+        Some("Forget This Folder…")
     );
 
     stage.main.relocate(&stage.key("Moved"), &new_place);
@@ -504,15 +507,15 @@ fn problems_are_shown_and_repaired(app: &adw::Application) -> TestResult {
     assert_eq!(stage.names(), ["elsewhere", "Gone", "Kept", "Lost"]);
 
     stage.main.open_repair();
-    let dialog = stage.alert()?;
+    let dialog = until(|| stage.main.window.visible_dialog()).ok_or("no dialog")?;
     let checks: Vec<gtk::CheckButton> = descendants(dialog.upcast_ref())
         .into_iter()
         .filter_map(|widget| widget.downcast().ok())
         .collect();
     let name_of = |check: &gtk::CheckButton| {
-        let labels = descendants(check.upcast_ref()).into_iter();
-        let mut labels = labels.filter_map(|widget| widget.downcast::<gtk::Label>().ok());
-        labels.next().map(|label| label.text().to_string())
+        let row = check.ancestor(adw::ActionRow::static_type());
+        let row = row.and_downcast::<adw::ActionRow>();
+        row.map(|row| row.title().to_string())
     };
     let (ticked, others): (Vec<_>, Vec<_>) = checks.iter().partition(|check| check.is_active());
     let names =
@@ -527,8 +530,9 @@ fn problems_are_shown_and_repaired(app: &adw::Application) -> TestResult {
     for check in &checks {
         check.set_active(true);
     }
-    stage.answer(&format!("Repair {} Folders", checks.len()))?;
-    assert!(!layout.problems_banner.is_revealed());
+    stage.click(&format!("Repair {} Folders", checks.len()))?;
+    assert_eq!(layout.notice.get(), None);
+    assert!(!layout.banner.is_revealed());
     assert_eq!(stage.names(), ["elsewhere", "Kept", "Lost"]);
     let mark = read_custom_icon(&stage.folder("Kept")?)?.ok_or("no icon")?;
     assert!(stage.service.store().owns_uri(&mark));
@@ -536,7 +540,7 @@ fn problems_are_shown_and_repaired(app: &adw::Application) -> TestResult {
     write_custom_icon(&stage.folder("Kept")?, Some(USER_ICON))?;
     stage.main.reload(Some(&stage.key("Kept")));
     assert!(stage.sees_text("was replaced outside Custicon"));
-    stage.main.confirm_remove();
+    stage.act("win.remove", None)?;
     stage.answer("Forget")?;
     let mark = read_custom_icon(&stage.folder("Kept")?)?;
     assert_eq!(mark.as_deref(), Some(USER_ICON));
@@ -545,26 +549,26 @@ fn problems_are_shown_and_repaired(app: &adw::Application) -> TestResult {
 
 fn outdated_icons_are_regenerated(app: &adw::Application) -> TestResult {
     let stage = Stage::new(app, "outdated", &["One", "Two"])?;
-    let banner = &stage.main.layout.outdated_banner;
-    assert!(!banner.is_revealed());
+    let notice = || stage.main.layout.notice.get();
+    assert_eq!(notice(), None);
     let mut settings = star();
     settings.accent = true;
     stage.service.apply(&stage.folder("One")?, &settings)?;
     stage.main.refresh_if_idle();
-    assert!(!banner.is_revealed());
+    assert_eq!(notice(), None);
     let before = stage.entry("One")?.ok_or("no entry")?.color;
     stage.accent.replace("#e62d42".to_owned());
     stage.main.reload(Some(&stage.key("Two")));
-    assert!(banner.is_revealed());
+    assert_eq!(notice(), Some(Notice::Outdated));
     stage.main.editor.x_slider.adjustment.set_value(5.0);
     let unsaved = stage.draft()?;
     gtk::prelude::WidgetExt::activate_action(&stage.main.window, "win.regenerate", None)?;
-    assert!(!stage.main.layout.regenerate_button.is_sensitive());
-    assert!(stage.sees_text("Regeneration Complete"));
-    assert!(stage.sees_text("1 icon updated"));
-    stage.answer("Close")?;
-    assert!(stage.main.layout.regenerate_button.is_sensitive());
-    assert!(!banner.is_revealed());
+    let can_run = || stage.main.window.is_action_enabled("regenerate");
+    assert!(!can_run() && stage.main.layout.progress.reveals_child());
+    assert!(stage.sees_text("1 icon updated. Press F5"));
+    assert!(stage.main.window.visible_dialog().is_none());
+    assert!(can_run() && !stage.main.layout.progress.reveals_child());
+    assert_eq!(notice(), None);
     assert_eq!(stage.draft()?, unsaved);
     assert_ne!(stage.entry("One")?.ok_or("no entry")?.color, before);
     gtk::prelude::WidgetExt::activate_action(&stage.main.window, "win.regenerate", None)?;
@@ -584,8 +588,7 @@ fn pictograms_are_searched_and_chosen(app: &adw::Application) -> TestResult {
     let stage = Stage::new(app, "picker", &["Docs"])?;
     stage.main.choose_glyph(Pictogram::Center);
     let picker = stage.main.picker.borrow().upgrade().ok_or("no picker")?;
-    let set = || picker.set_toggle.active_name().map(String::from);
-    assert_eq!(set().as_deref(), Some("theme"));
+    assert_eq!(picker.collection(), "theme");
     assert_eq!(status_of(&picker), "3 pictograms found");
     let search = |text: &str, expected: &str| {
         picker.search.set_text(text);
@@ -594,7 +597,7 @@ fn pictograms_are_searched_and_chosen(app: &adw::Application) -> TestResult {
     };
     search("musique", "1 pictogram found")?;
     search("nothing-like-this", "No pictogram found")?;
-    picker.set_toggle.set_active_name(Some("phosphor"));
+    picker.show_collection("phosphor");
     search("", "1512 pictograms found")?;
     let category = descendants(picker.dialog.upcast_ref()).into_iter();
     let category = category
@@ -616,6 +619,12 @@ fn pictograms_are_searched_and_chosen(app: &adw::Application) -> TestResult {
     picker.pick("phosphor:heart");
     picker.favorite_button.set_active(true);
     assert_eq!(stage.service.picker_memory().favorites, ["phosphor:heart"]);
+    picker.show_collection("favorites");
+    assert_eq!(status_of(&picker), "1 pictogram found");
+    search("coeur", "1 pictogram found")?;
+    search("camera", "No pictogram found")?;
+    picker.show_collection("phosphor");
+    search("", "1512 pictograms found")?;
     picker.pick("phosphor:star");
     assert!(!picker.favorite_button.is_active());
     picker.pick("phosphor:heart");
@@ -691,7 +700,7 @@ fn personal_sets_are_managed(app: &adw::Application) -> TestResult {
     assert!(stage.sees_text("2 icons added, 1 ignored"));
     stage.answer("Close")?;
     assert_eq!(stage.service.custom_sets().len(), 1);
-    sets.expand_all();
+    sets.open_set("mine");
     assert!(stage.sees_text("red-car") && stage.sees_text("blue-boat"));
     let red_car = stage.service.store().sets_dir().join("mine/red-car.svg");
     let before = drawing(&red_car)?;
@@ -703,14 +712,27 @@ fn personal_sets_are_managed(app: &adw::Application) -> TestResult {
         .main
         .editor
         .show(stage.draft()?.with_glyph_name("mine-mine:red-car"));
-    stage.main.editor.apply_button.emit_clicked();
-    stage.click("Remove")?;
+    stage.main.layout.bar.apply.emit_clicked();
+    let widgets = descendants(sets.dialog.upcast_ref());
+    let mut buttons = widgets.iter().filter_map(|widget| widget.downcast_ref());
+    let remove = buttons
+        .find(|button: &&gtk::Button| button.icon_name().as_deref() == Some("user-trash-symbolic"));
+    remove.ok_or("no remove button")?.emit_clicked();
     stage.answer("Remove")?;
     assert_eq!(stage.service.set_icons("mine")?, ["red-car"]);
-    stage.click("Remove Set")?;
+    let remove_set = || -> TestResult {
+        let widgets = descendants(sets.dialog.upcast_ref());
+        let mut rows = widgets
+            .iter()
+            .filter_map(|widget| widget.downcast_ref::<adw::ButtonRow>());
+        let row = rows.find(|row| row.title() == "Remove Set");
+        row.ok_or("no row")?.emit_by_name::<()>("activated", &[]);
+        Ok(())
+    };
+    remove_set()?;
     stage.answer("Cancel")?;
     assert_eq!(stage.service.custom_sets().len(), 1);
-    stage.click("Remove Set")?;
+    remove_set()?;
     stage.answer("Remove")?;
     assert!(stage.service.custom_sets().is_empty());
     let entry = stage.entry("Docs")?.ok_or("no entry")?;
@@ -748,10 +770,7 @@ fn styles_and_backups_are_kept(app: &adw::Application) -> TestResult {
     stage.answer("Close")?;
     stage.main.reload(Some(&stage.key("Docs")));
     assert_eq!(stage.draft()?.size, 1.0);
-    let popover = descendants(editor.root.upcast_ref()).into_iter();
-    let menus = popover.filter_map(|widget| widget.downcast::<gtk::MenuButton>().ok());
-    let styles = menus.filter(|menu| menu.label().is_some_and(|label| label == "Styles"));
-    let styles = styles.last().ok_or("no styles")?;
+    let styles = &editor.styles_button;
     styles.popup();
     stage.click("Small")?;
     let draft = stage.draft()?;
@@ -790,6 +809,7 @@ fn styles_and_backups_are_kept(app: &adw::Application) -> TestResult {
     stage.main.import_styles_from(&exported);
     assert!(stage.notified("1 imported, 1 ignored because they are not valid"));
 
+    stage.act("win.cancel", None)?;
     stage.service.reset_all()?;
     stage.main.reload(None);
     assert_eq!(stage.page(), "empty");
@@ -939,6 +959,102 @@ fn the_application_keeps_one_window(app: &adw::Application) -> TestResult {
     Ok(())
 }
 
+fn unapplied_changes_wait(app: &adw::Application) -> TestResult {
+    let stage = Stage::new(app, "waiting", &["One", "Two"])?;
+    let main = &stage.main;
+    let marked = |name: &str| main.mark_of(&stage.key(name)).is_some_and(|mark| mark);
+    let open = |name: &str| main.reload(Some(&stage.key(name)));
+    open("One");
+    main.editor.size_slider.adjustment.set_value(80.0);
+    assert!(marked("One") && !marked("Two"));
+    assert!(main.layout.bar.cancel.is_visible());
+    main.editor.size_slider.adjustment.set_value(100.0);
+    assert!(!marked("One") && !main.layout.bar.cancel.is_visible());
+    main.editor.size_slider.adjustment.set_value(80.0);
+    open("Two");
+    assert_eq!(stage.draft()?.size, 1.0);
+    assert!(marked("One") && !main.has_unsaved_changes());
+    open("One");
+    assert_eq!(stage.draft()?.size, 0.8);
+    stage.act("win.cancel", None)?;
+    assert_eq!(stage.draft()?.size, 1.0);
+    assert!(!marked("One"));
+
+    let new = [stage.folder("Four")?, stage.folder("Five")?];
+    main.add_folders(&new);
+    stage.settle();
+    assert_eq!(stage.names(), ["Five", "Four", "One", "Two"]);
+    main.editor
+        .show(stage.draft()?.with_glyph_name("heart-symbolic"));
+    let row = main.layout.list.row_at_index(2);
+    main.layout.list.select_row(row.as_ref());
+    assert_eq!(stage.draft()?.folder, Path::new(&stage.key("One")));
+    assert!(marked("Four") && marked("Five") && !marked("One"));
+    open("Four");
+    assert_eq!(stage.draft()?.glyph_name.as_deref(), Some("heart-symbolic"));
+    stage.act("win.cancel", None)?;
+    assert_eq!(stage.names(), ["Five", "One", "Two"]);
+    open("Five");
+    stage.act("win.apply", None)?;
+    assert!(stage.entry("Five")?.is_some() && !marked("Five"));
+
+    main.add_folders(&[stage.folder("Six")?, stage.folder("Seven")?]);
+    stage.act("win.cancel", None)?;
+    assert_eq!(stage.names(), ["Five", "One", "Two"]);
+
+    open("One");
+    main.layout.choose_toggle.set_active(true);
+    let check = |name: &str| main.check_of(&stage.key(name)).ok_or("no check");
+    check("Two")?.set_active(true);
+    main.editor.size_slider.adjustment.set_value(60.0);
+    check("Five")?.set_active(true);
+    assert_eq!(stage.draft()?.size, 0.6);
+    for name in ["One", "Two", "Five"] {
+        check(name)?.set_active(false);
+    }
+    assert_eq!(main.layout.bar.apply.label().as_deref(), Some("Apply"));
+    main.layout.choose_toggle.set_active(false);
+
+    open("One");
+    stage.act("win.remove", None)?;
+    assert!(stage.sees_text("Icon removed from “One”"));
+    main.toast("Another message");
+    assert!(stage.sees_text("Another message"));
+    assert!(main.can_undo());
+    main.add_folder(&stage.folder("One")?);
+    main.editor
+        .show(stage.draft()?.with_glyph_name("heart-symbolic"));
+    stage.act("win.apply", None)?;
+    assert!(!main.can_undo(), "a stale removal can be undone");
+    Ok(())
+}
+
+fn the_narrow_window_keeps_everything(app: &adw::Application) -> TestResult {
+    let stage = Stage::new(app, "narrow", &["One", "Two"])?;
+    let layout = &stage.main.layout;
+    stage.main.window.set_default_size(380, 640);
+    until(|| layout.split.is_collapsed().then_some(())).ok_or("the window stays wide")?;
+    assert!(!layout.bar.apply.is_visible());
+    layout.choose_toggle.set_active(true);
+    layout.split.set_show_content(false);
+    for name in ["One", "Two"] {
+        let check = stage.main.check_of(&stage.key(name)).ok_or("no check")?;
+        check.set_active(true);
+        assert!(!layout.split.shows_content());
+    }
+    stage.settle();
+    stage.click("Set Up 2 Folders")?;
+    assert!(layout.split.shows_content());
+    assert!(button_named(stage.main.window.upcast_ref(), "Apply to 2 Folders").is_some());
+    layout.choose_toggle.set_active(false);
+
+    stage.main.choose_glyph(Pictogram::Center);
+    let picker = stage.main.picker.borrow().upgrade().ok_or("no picker")?;
+    until(|| picker.split.is_collapsed().then_some(())).ok_or("the picker stays wide")?;
+    assert!(picker.split.shows_content());
+    Ok(())
+}
+
 type Scenario = (&'static str, fn(&adw::Application) -> TestResult);
 
 const SCENARIOS: &[Scenario] = &[
@@ -970,6 +1086,11 @@ const SCENARIOS: &[Scenario] = &[
         the_window_remembers_and_searches,
     ),
     ("a_custom_color_is_typed", a_custom_color_is_typed),
+    ("unapplied_changes_wait", unapplied_changes_wait),
+    (
+        "the_narrow_window_keeps_everything",
+        the_narrow_window_keeps_everything,
+    ),
     (
         "the_application_keeps_one_window",
         the_application_keeps_one_window,

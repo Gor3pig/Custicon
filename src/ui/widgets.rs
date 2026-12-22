@@ -67,6 +67,22 @@ pub fn vertical_scroll(child: &impl IsA<gtk::Widget>) -> gtk::ScrolledWindow {
         .build()
 }
 
+pub fn row_of(child: &impl IsA<gtk::Widget>) -> adw::PreferencesRow {
+    adw::PreferencesRow::builder()
+        .activatable(false)
+        .focusable(false)
+        .child(child)
+        .build()
+}
+
+pub fn group(title: &str, rows: &[&gtk::Widget]) -> adw::PreferencesGroup {
+    let group = adw::PreferencesGroup::builder().title(title).build();
+    for row in rows {
+        group.add(*row);
+    }
+    group
+}
+
 pub fn children(parent: &impl IsA<gtk::Widget>) -> Vec<gtk::Widget> {
     std::iter::successors(parent.first_child(), |child| child.next_sibling()).collect()
 }

@@ -4,8 +4,8 @@ use std::fmt;
 use std::rc::Rc;
 
 use adw::prelude::*;
-use gtk::cairo;
 use gtk::glib::{self, clone};
+use gtk::{cairo, gdk};
 
 use crate::color::{Rgb, is_hex_color, parse_hex};
 use crate::i18n::gettext;
@@ -13,7 +13,7 @@ use crate::ui::colorpicker::choose_color;
 use crate::ui::draft::ColorMode;
 use crate::ui::hsv::hsv_to_rgb;
 use crate::ui::style;
-use crate::ui::widgets::{name_for_readers, set_class, with_classes};
+use crate::ui::widgets::{label, name_for_readers, set_class, with_classes};
 
 pub const DEFAULT_CUSTOM: &str = "#e5a50a";
 
@@ -24,6 +24,7 @@ const RAINBOW_WEDGES: u32 = 72;
 const WEDGE_OVERLAP: f64 = 0.08;
 const CENTER_GAP: f64 = 0.55;
 const CENTER_DOT: f64 = 0.42;
+const ACCENT_DOT: f64 = 0.36;
 
 type Drawn = Result<(), cairo::Error>;
 type OnChanged = Box<dyn Fn(ColorMode, Option<&str>)>;
@@ -51,6 +52,7 @@ struct SwatchButton {
 pub struct Palette {
     pub root: adw::WrapBox,
     pub custom_button: gtk::Button,
+    pub value: gtk::Label,
     base: BaseChoice,
     base_label: String,
     buttons: OnceCell<Vec<SwatchButton>>,
@@ -132,7 +134,7 @@ impl Disc {
         &self,
         context: &cairo::Context,
         color: Option<&str>,
-        base: Option<BaseChoice>,
+        base: Option<(BaseChoice, gdk::RGBA)>,
     ) -> Drawn {
         self.trace(context, 1.0);
         if let Some(color) = color {
@@ -142,21 +144,28 @@ impl Disc {
         context.set_line_width(1.0);
         Self::outline(context)?;
         match base {
-            Some(BaseChoice::Untouched) => {
-                context.set_source_rgba(0.45, 0.45, 0.45, 1.0);
+            Some((BaseChoice::Untouched, ink)) => {
+                context.set_source_color(&ink);
                 context.set_line_width(2.0);
                 self.line(context, &[(-0.55, 0.55), (0.55, -0.55)]);
                 context.stroke()
             }
-            Some(BaseChoice::Automatic) => {
-                context.set_source_rgba(0.35, 0.35, 0.35, 1.0);
+            Some((BaseChoice::Automatic, ink)) => {
+                context.set_source_color(&ink);
                 context.set_line_width(1.8);
                 self.line(context, &[(-0.45, 0.5), (0.0, -0.55), (0.45, 0.5)]);
                 self.line(context, &[(-0.25, 0.15), (0.25, 0.15)]);
                 context.stroke()
             }
-            Some(BaseChoice::Absent) | None => Ok(()),
+            Some((BaseChoice::Absent, _)) | None => Ok(()),
         }
+    }
+
+    fn draw_accent(&self, context: &cairo::Context, color: &str) -> Drawn {
+        self.draw_swatch(context, Some(color), None)?;
+        self.trace(context, ACCENT_DOT);
+        context.set_source_rgb(1.0, 1.0, 1.0);
+        context.fill()
     }
 
     fn draw_rainbow(&self, context: &cairo::Context, chosen: Option<&str>) -> Drawn {
@@ -196,14 +205,14 @@ fn drawing_area() -> gtk::DrawingArea {
 }
 
 impl Palette {
-    pub fn new(label: &str, base: BaseChoice, on_changed: OnChanged) -> Rc<Self> {
+    pub fn new(title: &str, base: BaseChoice, on_changed: OnChanged) -> Rc<Self> {
         style::ensure();
         let root = adw::WrapBox::builder()
             .child_spacing(6)
-            .line_spacing(6)
+            .line_spacing(8)
             .accessible_role(gtk::AccessibleRole::Group)
             .build();
-        name_for_readers(&root, label);
+        name_for_readers(&root, title);
         let custom_area = drawing_area();
         let custom_button = with_classes(
             gtk::Button::builder()
@@ -217,6 +226,7 @@ impl Palette {
         let palette = Rc::new(Self {
             root,
             custom_button,
+            value: label("", &["caption", "dim-label"]),
             base,
             base_label: match base {
                 BaseChoice::Automatic => gettext("Automatic"),
@@ -263,11 +273,13 @@ impl Palette {
         area.set_draw_func(clone!(
             #[weak(rename_to = this)]
             self,
-            move |_, context, width, height| {
+            move |area, context, width, height| {
                 let disc = Disc::new(width, height);
                 let _ = match swatch {
-                    Swatch::Base => disc.draw_swatch(context, None, Some(this.base)),
-                    Swatch::Accent => disc.draw_swatch(context, Some(&this.accent.borrow()), None),
+                    Swatch::Base => {
+                        disc.draw_swatch(context, None, Some((this.base, area.color())))
+                    }
+                    Swatch::Accent => disc.draw_accent(context, &this.accent.borrow()),
                     Swatch::Color(color) => disc.draw_swatch(context, Some(color), None),
                 };
             }
@@ -403,7 +415,21 @@ impl Palette {
         }
     }
 
+    fn value_name(&self) -> String {
+        match self.mode.get() {
+            ColorMode::Base => self.base_label.clone(),
+            ColorMode::Accent => gettext("System Accent"),
+            ColorMode::Custom => {
+                let color = self.color.borrow();
+                let mut names = palette_colors().into_iter();
+                let known = names.find(|(known, _)| Some(*known) == color.as_deref());
+                known.map_or_else(|| gettext("Custom"), |(_, name)| name)
+            }
+        }
+    }
+
     fn refresh(&self) {
+        self.value.set_text(&self.value_name());
         self.quiet.set(true);
         for known in self.buttons() {
             let selected = self.is_selected(known.swatch);

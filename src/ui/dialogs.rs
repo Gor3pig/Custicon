@@ -67,12 +67,7 @@ impl Question<'_> {
     }
 }
 
-pub fn set_accept(dialog: &adw::AlertDialog, label: &str, enabled: bool) {
-    dialog.set_response_label(ACCEPT, label);
-    dialog.set_response_enabled(ACCEPT, enabled);
-}
-
-pub fn choose(
+fn choose(
     dialog: &adw::AlertDialog,
     parent: &impl IsA<gtk::Widget>,
     accepted: impl FnOnce() + 'static,

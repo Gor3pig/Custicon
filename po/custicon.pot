@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: custicon\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-22 13:39+0100\n"
+"POT-Creation-Date: 2026-12-22 13:54+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -24,7 +24,7 @@ msgid ""
 "are not changed."
 msgstr ""
 
-#: src/app.rs:65 src/ui/window/layout.rs:90
+#: src/app.rs:65 src/ui/window/layout.rs:116 src/ui/window/layout.rs:423
 msgid "Quit"
 msgstr ""
 
@@ -47,7 +47,7 @@ msgid ""
 "subject to the guidelines of those owners."
 msgstr ""
 
-#: src/ui/appearance.rs:24 src/ui/picker.rs:117
+#: src/ui/appearance.rs:24 src/ui/picker.rs:124
 msgid "System"
 msgstr ""
 
@@ -63,12 +63,13 @@ msgstr ""
 msgid "Custom Color"
 msgstr ""
 
-#: src/ui/colorpicker.rs:134 src/ui/picker.rs:187
+#: src/ui/colorpicker.rs:134 src/ui/picker.rs:213
 msgid "Choose"
 msgstr ""
 
-#: src/ui/colorpicker.rs:134 src/ui/dialogs.rs:39 src/ui/picker.rs:187
-#: src/ui/window/mod.rs:324
+#: src/ui/colorpicker.rs:134 src/ui/dialogs.rs:39 src/ui/picker.rs:213
+#: src/ui/window/folderbar.rs:38 src/ui/window/layout.rs:238
+#: src/ui/window/maintenance.rs:104
 msgid "Cancel"
 msgstr ""
 
@@ -96,187 +97,173 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-#: src/ui/editor.rs:182
+#: src/ui/editor.rs:184
 msgid "Top Left"
 msgstr ""
 
-#: src/ui/editor.rs:183
+#: src/ui/editor.rs:185
 msgid "Top Right"
 msgstr ""
 
-#: src/ui/editor.rs:184
+#: src/ui/editor.rs:186
 msgid "Bottom Left"
 msgstr ""
 
-#: src/ui/editor.rs:185
+#: src/ui/editor.rs:187
 msgid "Bottom Right"
 msgstr ""
 
-#: src/ui/editor.rs:234
-msgid "Link to %s"
+#: src/ui/editor.rs:224 src/ui/editor.rs:529
+msgid "Corner"
 msgstr ""
 
-#: src/ui/editor.rs:276 src/ui/editor.rs:362
-msgid "Choose…"
-msgstr ""
-
-#: src/ui/editor.rs:280 src/ui/editor.rs:500
-msgid "Folder Tint"
-msgstr ""
-
-#: src/ui/editor.rs:290 src/ui/editor.rs:501
-msgid "Pictogram Color"
-msgstr ""
-
-#: src/ui/editor.rs:300 src/ui/editor.rs:550
-msgid "Badge Color"
-msgstr ""
-
-#: src/ui/editor.rs:309 src/ui/editor.rs:821
-msgid "Apply"
-msgstr ""
-
-#: src/ui/editor.rs:310 src/ui/editor.rs:822 src/ui/editor.rs:846
-msgid "Remove Icon"
-msgstr ""
-
-#: src/ui/editor.rs:311
-msgid "Reset to Defaults"
-msgstr ""
-
-#: src/ui/editor.rs:314
-msgid "Letters or Symbols"
-msgstr ""
-
-#: src/ui/editor.rs:317
-msgid "Size"
-msgstr ""
-
-#: src/ui/editor.rs:324
-msgid "Horizontal"
-msgstr ""
-
-#: src/ui/editor.rs:330
-msgid "Vertical"
-msgstr ""
-
-#: src/ui/editor.rs:334
-msgid "Badge Size"
-msgstr ""
-
-#: src/ui/editor.rs:351
-msgid "Remove the central pictogram and keep only the corner badge"
-msgstr ""
-
-#: src/ui/editor.rs:354
-msgid "Suggestions"
-msgstr ""
-
-#: src/ui/editor.rs:356
+#: src/ui/editor.rs:237
 msgid "SVG or PNG File…"
 msgstr ""
 
-#: src/ui/editor.rs:358
-msgid "Tint the Pictogram"
-msgstr ""
-
-#: src/ui/editor.rs:359
-msgid "For a file: applies the chosen color"
-msgstr ""
-
-#: src/ui/editor.rs:367
-msgid "Save Current Appearance…"
-msgstr ""
-
-#: src/ui/editor.rs:435
-msgid "Drag the pictogram to move it, scroll to resize it"
-msgstr ""
-
-#: src/ui/editor.rs:449
-msgid "%d px"
-msgstr ""
-
-#: src/ui/editor.rs:475
-msgid "Remove the central pictogram"
-msgstr ""
-
-#: src/ui/editor.rs:489
+#: src/ui/editor.rs:238
 msgid "Letters or Symbols…"
 msgstr ""
 
-#: src/ui/editor.rs:498
-msgid "Pictogram"
+#: src/ui/editor.rs:271 src/ui/editor.rs:387
+msgid "Choose…"
 msgstr ""
 
-#: src/ui/editor.rs:516
-msgid "Type 1 to 3 characters"
+#: src/ui/editor.rs:272
+msgid "Other Sources"
 msgstr ""
 
-#: src/ui/editor.rs:526
+#: src/ui/editor.rs:277
+msgid "Corner Badge"
+msgstr ""
+
+#: src/ui/editor.rs:279
 msgid ""
 "A small colored disc with its own pictogram, next to the central one or on "
 "its own"
 msgstr ""
 
-#: src/ui/editor.rs:534 src/ui/editor.rs:536
-msgid "Corner Badge"
+#: src/ui/editor.rs:286 src/ui/editor.rs:504
+msgid "Folder Tint"
 msgstr ""
 
-#: src/ui/editor.rs:548
+#: src/ui/editor.rs:296 src/ui/editor.rs:505
+msgid "Pictogram Color"
+msgstr ""
+
+#: src/ui/editor.rs:306 src/ui/editor.rs:534
+msgid "Badge Color"
+msgstr ""
+
+#: src/ui/editor.rs:316
+msgid "Letters or Symbols"
+msgstr ""
+
+#: src/ui/editor.rs:317
+msgid "Type 1 to 3 characters"
+msgstr ""
+
+#: src/ui/editor.rs:320
+msgid "Tint the Pictogram"
+msgstr ""
+
+#: src/ui/editor.rs:321
+msgid "For a file: applies the chosen color"
+msgstr ""
+
+#: src/ui/editor.rs:328
+msgid "Remove the central pictogram and keep only the corner badge"
+msgstr ""
+
+#: src/ui/editor.rs:334
+msgid "Styles"
+msgstr ""
+
+#: src/ui/editor.rs:340
+msgid "Size"
+msgstr ""
+
+#: src/ui/editor.rs:347
+msgid "Horizontal"
+msgstr ""
+
+#: src/ui/editor.rs:353
+msgid "Vertical"
+msgstr ""
+
+#: src/ui/editor.rs:357
+msgid "Badge Size"
+msgstr ""
+
+#: src/ui/editor.rs:382
+msgid "Suggestions"
+msgstr ""
+
+#: src/ui/editor.rs:384
 msgid "Badge Pictogram"
 msgstr ""
 
-#: src/ui/editor.rs:549
-msgid "Corner"
+#: src/ui/editor.rs:395
+msgid "Save Current Appearance…"
 msgstr ""
 
-#: src/ui/editor.rs:562
+#: src/ui/editor.rs:447
+msgid "Drag the pictogram to move it, scroll to resize it"
+msgstr ""
+
+#: src/ui/editor.rs:451
+msgid "%d px"
+msgstr ""
+
+#: src/ui/editor.rs:478
+msgid "Remove the central pictogram"
+msgstr ""
+
+#: src/ui/editor.rs:487
+msgid "After applying, press F5 in %s if the icon does not show up."
+msgstr ""
+
+#: src/ui/editor.rs:493
+msgid "Pictogram"
+msgstr ""
+
+#: src/ui/editor.rs:502
+msgid "Colors"
+msgstr ""
+
+#: src/ui/editor.rs:509
+msgid "Size and Position"
+msgstr ""
+
+#: src/ui/editor.rs:539
 msgid "No saved styles yet"
-msgstr ""
-
-#: src/ui/editor.rs:579 src/ui/window/layout.rs:72
-msgid "Styles"
 msgstr ""
 
 #: src/ui/editor.rs:776
 msgid "Delete Style"
 msgstr ""
 
-#: src/ui/editor.rs:835 src/ui/window/folders.rs:208
-msgid "%d folder"
-msgid_plural "%d folders"
-msgstr[0] ""
-msgstr[1] ""
+#: src/ui/editor.rs:830
+msgid "“%s”"
+msgstr ""
 
-#: src/ui/editor.rs:839
-msgid "Apply to %d Folder"
-msgid_plural "Apply to %d Folders"
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/ui/editor.rs:844
-msgid "Remove %d Icon"
-msgid_plural "Remove %d Icons"
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/ui/editor.rs:866 src/ui/editor.rs:889
+#: src/ui/editor.rs:831 src/ui/editor.rs:880 src/ui/picker.rs:675
 msgid "No pictogram chosen"
 msgstr ""
 
-#: src/ui/editor.rs:1045
-msgid "After applying, press F5 in %s if the icon does not show up."
+#: src/ui/format.rs:27
+msgid "Link to %s"
 msgstr ""
 
-#: src/ui/format.rs:33
+#: src/ui/format.rs:45
 msgid "%d%%"
 msgstr ""
 
-#: src/ui/format.rs:37
+#: src/ui/format.rs:49
 msgid "%s%%"
 msgstr ""
 
-#: src/ui/messages.rs:8 src/ui/window/mod.rs:475
+#: src/ui/messages.rs:8 src/ui/window/mod.rs:548
 msgid "An icon that is needed was not found in your icon theme."
 msgstr ""
 
@@ -458,370 +445,417 @@ msgid_plural "%d folders could not be updated"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/palette.rs:79
+#: src/ui/palette.rs:81
 msgid "Blue"
 msgstr ""
 
-#: src/ui/palette.rs:80
+#: src/ui/palette.rs:82
 msgid "Teal"
 msgstr ""
 
-#: src/ui/palette.rs:81
+#: src/ui/palette.rs:83
 msgid "Green"
 msgstr ""
 
-#: src/ui/palette.rs:82
+#: src/ui/palette.rs:84
 msgid "Yellow"
 msgstr ""
 
-#: src/ui/palette.rs:83
+#: src/ui/palette.rs:85
 msgid "Orange"
 msgstr ""
 
-#: src/ui/palette.rs:84
+#: src/ui/palette.rs:86
 msgid "Red"
 msgstr ""
 
-#: src/ui/palette.rs:85
+#: src/ui/palette.rs:87
 msgid "Pink"
 msgstr ""
 
-#: src/ui/palette.rs:86
+#: src/ui/palette.rs:88
 msgid "Purple"
 msgstr ""
 
-#: src/ui/palette.rs:87
+#: src/ui/palette.rs:89
 msgid "Slate"
 msgstr ""
 
-#: src/ui/palette.rs:211 src/ui/palette.rs:216
+#: src/ui/palette.rs:220 src/ui/palette.rs:225 src/ui/palette.rs:426
 msgid "Custom"
 msgstr ""
 
-#: src/ui/palette.rs:222
+#: src/ui/palette.rs:232
 msgid "Automatic"
 msgstr ""
 
-#: src/ui/palette.rs:223
+#: src/ui/palette.rs:233
 msgid "None"
 msgstr ""
 
-#: src/ui/palette.rs:237 src/ui/palette.rs:362
+#: src/ui/palette.rs:247 src/ui/palette.rs:374 src/ui/palette.rs:421
 msgid "System Accent"
 msgstr ""
 
-#: src/ui/picker.rs:101
+#: src/ui/picker.rs:108
 msgid "Arrows"
 msgstr ""
 
-#: src/ui/picker.rs:102
+#: src/ui/picker.rs:109
 msgid "Logos"
 msgstr ""
 
-#: src/ui/picker.rs:103
+#: src/ui/picker.rs:110
 msgid "Commerce"
 msgstr ""
 
-#: src/ui/picker.rs:104
+#: src/ui/picker.rs:111
 msgid "Communication"
 msgstr ""
 
-#: src/ui/picker.rs:105
+#: src/ui/picker.rs:112
 msgid "Design"
 msgstr ""
 
-#: src/ui/picker.rs:106
+#: src/ui/picker.rs:113
 msgid "Development"
 msgstr ""
 
-#: src/ui/picker.rs:107
+#: src/ui/picker.rs:114
 msgid "Editor"
 msgstr ""
 
-#: src/ui/picker.rs:108
+#: src/ui/picker.rs:115
 msgid "Finance"
 msgstr ""
 
-#: src/ui/picker.rs:109
+#: src/ui/picker.rs:116
 msgid "Games"
 msgstr ""
 
-#: src/ui/picker.rs:110
+#: src/ui/picker.rs:117
 msgid "Health"
 msgstr ""
 
-#: src/ui/picker.rs:111
+#: src/ui/picker.rs:118
 msgid "Maps"
 msgstr ""
 
-#: src/ui/picker.rs:112
+#: src/ui/picker.rs:119
 msgid "Media"
 msgstr ""
 
-#: src/ui/picker.rs:113
+#: src/ui/picker.rs:120
 msgid "Nature"
 msgstr ""
 
-#: src/ui/picker.rs:114
+#: src/ui/picker.rs:121
 msgid "Objects"
 msgstr ""
 
-#: src/ui/picker.rs:115
+#: src/ui/picker.rs:122
 msgid "Office"
 msgstr ""
 
-#: src/ui/picker.rs:116
+#: src/ui/picker.rs:123
 msgid "People"
 msgstr ""
 
-#: src/ui/picker.rs:118
+#: src/ui/picker.rs:125
 msgid "Weather"
 msgstr ""
 
-#: src/ui/picker.rs:119
+#: src/ui/picker.rs:126
 msgid "Smileys"
 msgstr ""
 
-#: src/ui/picker.rs:120
+#: src/ui/picker.rs:127
 msgid "Food"
 msgstr ""
 
-#: src/ui/picker.rs:121
+#: src/ui/picker.rs:128
 msgid "Travel"
 msgstr ""
 
-#: src/ui/picker.rs:122
+#: src/ui/picker.rs:129
 msgid "Activities"
 msgstr ""
 
-#: src/ui/picker.rs:123
+#: src/ui/picker.rs:130
 msgid "Symbols"
 msgstr ""
 
-#: src/ui/picker.rs:124
+#: src/ui/picker.rs:131
 msgid "Flags"
 msgstr ""
 
-#: src/ui/picker.rs:161
-msgid "Remove from Favorites"
-msgstr ""
-
-#: src/ui/picker.rs:163
-msgid "Add to Favorites"
-msgstr ""
-
-#: src/ui/picker.rs:182
-msgid "Choose a Pictogram"
-msgstr ""
-
-#: src/ui/picker.rs:190
+#: src/ui/picker.rs:162
 msgid "Suggestions for “%s”"
 msgstr ""
 
-#: src/ui/picker.rs:202
-msgid "Search by name, in English or French (example: camera, musique)"
-msgstr ""
-
-#: src/ui/picker.rs:232
+#: src/ui/picker.rs:167
 msgid "Recent"
 msgstr ""
 
-#: src/ui/picker.rs:233 src/ui/picker.rs:262
+#: src/ui/picker.rs:168 src/ui/picker.rs:296
 msgid "Favorites"
 msgstr ""
 
-#: src/ui/picker.rs:315
+#: src/ui/picker.rs:169
 msgid "Icon theme"
 msgstr ""
 
-#: src/ui/picker.rs:317
+#: src/ui/picker.rs:171
 msgid "Emoji"
 msgstr ""
 
-#: src/ui/picker.rs:318
+#: src/ui/picker.rs:172
 msgid "Brands"
 msgstr ""
 
-#: src/ui/picker.rs:477
+#: src/ui/picker.rs:185
+msgid "Remove from Favorites"
+msgstr ""
+
+#: src/ui/picker.rs:187
+msgid "Add to Favorites"
+msgstr ""
+
+#: src/ui/picker.rs:206 src/ui/picker.rs:315
+msgid "Choose a Pictogram"
+msgstr ""
+
+#: src/ui/picker.rs:230
+msgid "Search by name, in English or French (example: camera, musique)"
+msgstr ""
+
+#: src/ui/picker.rs:268
+msgid "Back"
+msgstr ""
+
+#: src/ui/picker.rs:297
+msgid "Category"
+msgstr ""
+
+#: src/ui/picker.rs:521
 msgid "All"
 msgstr ""
 
-#: src/ui/picker.rs:571
+#: src/ui/picker.rs:647
 msgid "%d pictogram found"
 msgid_plural "%d pictograms found"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/picker.rs:573
+#: src/ui/picker.rs:649 src/ui/sets.rs:327
 msgid "No pictogram found"
 msgstr ""
 
-#: src/ui/sets.rs:56
+#: src/ui/sets.rs:61
 msgid "%d icon"
 msgid_plural "%d icons"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/sets.rs:69
+#: src/ui/sets.rs:74
 msgid "%(added)d icon added"
 msgid_plural "%(added)d icons added"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/sets.rs:82
+#: src/ui/sets.rs:87
 msgid "%(replaced)d replaced"
 msgid_plural "%(replaced)d replaced"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/sets.rs:91
+#: src/ui/sets.rs:96
 msgid "%(ignored)d ignored"
 msgid_plural "%(ignored)d ignored"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/sets.rs:101
+#: src/ui/sets.rs:106
 msgid "Nothing was added."
 msgstr ""
 
-#: src/ui/sets.rs:108
+#: src/ui/sets.rs:113
 msgid ""
 "The folders that use a replaced icon are marked as outdated: Regenerate "
 "updates them."
 msgstr ""
 
-#: src/ui/sets.rs:118
+#: src/ui/sets.rs:123
 msgid ", %(ignored)d ignored (unreadable, too large or already present)."
 msgstr ""
 
-#: src/ui/sets.rs:140
+#: src/ui/sets.rs:145 src/ui/sets.rs:202
 msgid "Custom Icon Sets"
 msgstr ""
 
-#: src/ui/sets.rs:153 src/ui/sets.rs:602
+#: src/ui/sets.rs:157 src/ui/sets.rs:571
 msgid "Add a Set from a Folder…"
 msgstr ""
 
-#: src/ui/sets.rs:177
+#: src/ui/sets.rs:176
 msgid ""
 "Add a folder of SVG files. Custicon keeps a copy, so you can move or delete "
 "the original folder afterwards."
 msgstr ""
 
-#: src/ui/sets.rs:181
+#: src/ui/sets.rs:180
 msgid ""
 "Up to %(sets)d sets and %(files)d SVG files per set. Removing a set does not "
 "change the folders already customized: their icons are kept."
 msgstr ""
 
-#: src/ui/sets.rs:218
+#: src/ui/sets.rs:214
 msgid "No custom set yet"
 msgstr ""
 
-#: src/ui/sets.rs:233
-msgid "Remove Set"
-msgstr ""
-
-#: src/ui/sets.rs:272
-msgid "Add Icons…"
-msgstr ""
-
-#: src/ui/sets.rs:282
+#: src/ui/sets.rs:245
 msgid "Search in this set"
 msgstr ""
 
-#: src/ui/sets.rs:317
+#: src/ui/sets.rs:249
+msgid "Add Icons…"
+msgstr ""
+
+#: src/ui/sets.rs:261
+msgid "Remove Set"
+msgstr ""
+
+#: src/ui/sets.rs:309
 msgid "Could Not Read the Set"
 msgstr ""
 
-#: src/ui/sets.rs:334
+#: src/ui/sets.rs:332
 msgid "Search to see the other icons"
 msgstr ""
 
-#: src/ui/sets.rs:361 src/ui/sets.rs:388 src/ui/sets.rs:423
-#: src/ui/window/folders.rs:355 src/ui/window/folders.rs:398
+#: src/ui/sets.rs:354 src/ui/sets.rs:359 src/ui/sets.rs:381 src/ui/sets.rs:415
+#: src/ui/window/folders.rs:400
 msgid "Remove"
 msgstr ""
 
-#: src/ui/sets.rs:381
+#: src/ui/sets.rs:374
 msgid ""
 "“%s” is removed from the set. The folders already customized with it keep "
 "their icon."
 msgstr ""
 
-#: src/ui/sets.rs:386
+#: src/ui/sets.rs:379
 msgid "Remove This Icon?"
 msgstr ""
 
-#: src/ui/sets.rs:405 src/ui/window/folders.rs:417
+#: src/ui/sets.rs:397 src/ui/window/folders.rs:424
 msgid "Could Not Remove the Icon"
 msgstr ""
 
-#: src/ui/sets.rs:416
+#: src/ui/sets.rs:408
 msgid ""
 "“%s” is removed. The folders already customized with its pictograms keep "
 "their icons."
 msgstr ""
 
-#: src/ui/sets.rs:421
+#: src/ui/sets.rs:413
 msgid "Remove This Set?"
 msgstr ""
 
-#: src/ui/sets.rs:441
+#: src/ui/sets.rs:432
 msgid "Could Not Remove the Set"
 msgstr ""
 
-#: src/ui/sets.rs:451
+#: src/ui/sets.rs:442
 msgid "SVG files"
 msgstr ""
 
-#: src/ui/sets.rs:457
+#: src/ui/sets.rs:448
 msgid "Choose SVG Files"
 msgstr ""
 
-#: src/ui/sets.rs:483
+#: src/ui/sets.rs:473
 msgid "Choose a Folder of SVG Files"
 msgstr ""
 
-#: src/ui/sets.rs:499 src/ui/window/folders.rs:73
+#: src/ui/sets.rs:489 src/ui/window/folders.rs:73
 msgid "Folder Not Accessible"
 msgstr ""
 
-#: src/ui/sets.rs:501
+#: src/ui/sets.rs:491
 msgid "Custicon cannot read this folder. Choose a folder on this computer."
 msgstr ""
 
-#: src/ui/sets.rs:518
+#: src/ui/sets.rs:508
 msgid "Name the Set"
 msgstr ""
 
-#: src/ui/sets.rs:520
+#: src/ui/sets.rs:510
 msgid ""
 "The icons are copied as they are. Make sure you are allowed to use them."
 msgstr ""
 
-#: src/ui/sets.rs:522
+#: src/ui/sets.rs:512
 msgid "Add"
 msgstr ""
 
-#: src/ui/sets.rs:548
+#: src/ui/sets.rs:535
 msgid "Icons Added to “%s”"
 msgstr ""
 
-#: src/ui/sets.rs:555
+#: src/ui/sets.rs:541
 msgid "Could Not Add the Icons"
 msgstr ""
 
-#: src/ui/sets.rs:568
+#: src/ui/sets.rs:553
 msgid "“%s” Is Ready"
 msgstr ""
 
-#: src/ui/sets.rs:573
+#: src/ui/sets.rs:558
 msgid "Could Not Add the Set"
 msgstr ""
 
-#: src/ui/sets.rs:589
+#: src/ui/sets.rs:569
 msgid "Adding…"
+msgstr ""
+
+#: src/ui/window/folderbar.rs:49 src/ui/window/folderbar.rs:51
+msgid "Folder Menu"
+msgstr ""
+
+#: src/ui/window/folderbar.rs:82
+msgid "Reset to Defaults"
+msgstr ""
+
+#: src/ui/window/folderbar.rs:147 src/ui/window/folders.rs:218
+#: src/ui/window/layout.rs:337
+msgid "%d folder"
+msgid_plural "%d folders"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/window/folderbar.rs:151
+msgid "Apply to %d Folder"
+msgid_plural "Apply to %d Folders"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/window/folderbar.rs:157
+msgid "Remove %d Icon…"
+msgid_plural "Remove %d Icons…"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/window/folderbar.rs:168
+msgid "Apply"
+msgstr ""
+
+#: src/ui/window/folderbar.rs:172
+msgid "Forget This Folder…"
+msgstr ""
+
+#: src/ui/window/folderbar.rs:174
+msgid "Remove Icon"
 msgstr ""
 
 #: src/ui/window/folders.rs:75
@@ -848,234 +882,212 @@ msgid_plural "%d items ignored: not usable folders"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/window/folders.rs:233
+#: src/ui/window/folders.rs:245
 msgid "Find the Folder"
 msgstr ""
 
-#: src/ui/window/folders.rs:252
+#: src/ui/window/folders.rs:264
 msgid "Could Not Find the Folder"
 msgstr ""
 
-#: src/ui/window/folders.rs:257
+#: src/ui/window/folders.rs:274
 msgid ""
 "“%(folder)s” is back in the list. Press F5 in %(manager)s to see its icon."
 msgstr ""
 
-#: src/ui/window/folders.rs:275
+#: src/ui/window/folders.rs:292
 msgid "Could Not Apply the Icon"
 msgstr ""
 
-#: src/ui/window/folders.rs:285
+#: src/ui/window/folders.rs:301
 msgid "Icon applied to “%(folder)s”. Press F5 in %(manager)s to see it."
 msgstr ""
 
-#: src/ui/window/folders.rs:303
+#: src/ui/window/folders.rs:321
 msgid "Icon applied to %(count)d folder. Press F5 in %(manager)s to see it."
 msgid_plural ""
 "Icon applied to %(count)d folders. Press F5 in %(manager)s to see it."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/window/folders.rs:311
+#: src/ui/window/folders.rs:329
 msgid "%d folder customized"
 msgid_plural "%d folders customized"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/window/folders.rs:313
+#: src/ui/window/folders.rs:331
 msgid "%d folder could not be customized"
 msgid_plural "%d folders could not be customized"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/window/folders.rs:319
+#: src/ui/window/folders.rs:337
 msgid "Some Icons Could Not Be Applied"
 msgstr ""
 
-#: src/ui/window/folders.rs:343
+#: src/ui/window/folders.rs:359
 msgid "Forget “%s”?"
 msgstr ""
 
-#: src/ui/window/folders.rs:345
+#: src/ui/window/folders.rs:361
 msgid ""
 "Custicon will stop managing this folder. Its current icon is not changed."
 msgstr ""
 
-#: src/ui/window/folders.rs:347
+#: src/ui/window/folders.rs:363
 msgid "Forget"
 msgstr ""
 
-#: src/ui/window/folders.rs:351
-msgid "Remove the Icon of “%s”?"
-msgstr ""
-
-#: src/ui/window/folders.rs:353
-msgid ""
-"The folder will get back the icon it had before Custicon. Its content is not "
-"modified."
-msgstr ""
-
-#: src/ui/window/folders.rs:380
+#: src/ui/window/folders.rs:382
 msgid ""
 "The folders will get back the icon they had before Custicon. Their content "
 "is not modified."
 msgstr ""
 
-#: src/ui/window/folders.rs:386
+#: src/ui/window/folders.rs:388
 msgid "%d folder without a Custicon icon is left alone."
 msgid_plural "%d folders without a Custicon icon are left alone."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/window/folders.rs:393
+#: src/ui/window/folders.rs:395
 msgid "Remove the Icon of %d Folder?"
 msgid_plural "Remove the Icons of %d Folders?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/window/folders.rs:424
+#: src/ui/window/folders.rs:432
 msgid "“%s” was no longer in the list."
 msgstr ""
 
-#: src/ui/window/folders.rs:426
+#: src/ui/window/folders.rs:434
 msgid "“%s”: the icon you chose outside Custicon was kept."
 msgstr ""
 
-#: src/ui/window/folders.rs:428
+#: src/ui/window/folders.rs:436
 msgid "“%s” was forgotten."
 msgstr ""
 
-#: src/ui/window/folders.rs:431
+#: src/ui/window/folders.rs:439
 msgid "Icon removed from “%(folder)s”. Press F5 in %(manager)s to see it."
 msgstr ""
 
-#: src/ui/window/folders.rs:457
+#: src/ui/window/folders.rs:468
 msgid "Icon removed from %(count)d folder. Press F5 in %(manager)s to see it."
 msgid_plural ""
 "Icons removed from %(count)d folders. Press F5 in %(manager)s to see it."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/window/folders.rs:472
+#: src/ui/window/folders.rs:483
 msgid "Icons Removed"
 msgstr ""
 
-#: src/ui/window/folders.rs:485
-msgid "Undo"
-msgstr ""
-
-#: src/ui/window/folders.rs:498
+#: src/ui/window/folders.rs:499
 msgid "Could Not Restore the Icon"
 msgstr ""
 
-#: src/ui/window/folders.rs:518
+#: src/ui/window/folders.rs:519
 msgid "Icon restored on “%(folder)s”. Press F5 in %(manager)s to see it."
 msgstr ""
 
-#: src/ui/window/folders.rs:522
+#: src/ui/window/folders.rs:523
 msgid "Icon restored on %(count)d folder. Press F5 in %(manager)s to see it."
 msgid_plural ""
 "Icon restored on %(count)d folders. Press F5 in %(manager)s to see it."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/window/folders.rs:532
+#: src/ui/window/folders.rs:533
 msgid "There are no customized folders."
 msgstr ""
 
-#: src/ui/window/folders.rs:536
+#: src/ui/window/folders.rs:537
 msgid "Remove All Icons?"
 msgstr ""
 
-#: src/ui/window/folders.rs:538
+#: src/ui/window/folders.rs:539
 msgid ""
 "Every customized folder gets back the icon it had before Custicon. The "
 "content of the folders is not modified."
 msgstr ""
 
-#: src/ui/window/folders.rs:540
+#: src/ui/window/folders.rs:541
 msgid "Remove All"
 msgstr ""
 
-#: src/ui/window/folders.rs:549
+#: src/ui/window/folders.rs:550
 msgid "Could Not Remove the Icons"
 msgstr ""
 
-#: src/ui/window/layout.rs:57
+#: src/ui/window/layout.rs:95
 msgid "About %s"
 msgstr ""
 
-#: src/ui/window/layout.rs:61
-msgid "Icons"
-msgstr ""
-
-#: src/ui/window/layout.rs:63 src/ui/window/layout.rs:207
+#: src/ui/window/layout.rs:100 src/ui/window/layout.rs:421
 msgid "Regenerate All Icons"
 msgstr ""
 
-#: src/ui/window/layout.rs:64
-msgid "Remove All Icons…"
-msgstr ""
-
-#: src/ui/window/layout.rs:68
-msgid "Icon Sets"
-msgstr ""
-
-#: src/ui/window/layout.rs:69
+#: src/ui/window/layout.rs:101
 msgid "Manage Icon Sets…"
 msgstr ""
 
-#: src/ui/window/layout.rs:74
+#: src/ui/window/layout.rs:104
 msgid "Export Styles…"
 msgstr ""
 
-#: src/ui/window/layout.rs:75
+#: src/ui/window/layout.rs:105
 msgid "Import Styles…"
 msgstr ""
 
-#: src/ui/window/layout.rs:79
-msgid "Backup"
-msgstr ""
-
-#: src/ui/window/layout.rs:81
+#: src/ui/window/layout.rs:108
 msgid "Save Settings…"
 msgstr ""
 
-#: src/ui/window/layout.rs:82
+#: src/ui/window/layout.rs:109
 msgid "Restore Settings…"
 msgstr ""
 
-#: src/ui/window/layout.rs:88
+#: src/ui/window/layout.rs:111
+msgid "Remove All Icons…"
+msgstr ""
+
+#: src/ui/window/layout.rs:113
+msgid "Keyboard Shortcuts"
+msgstr ""
+
+#: src/ui/window/layout.rs:114 src/ui/window/layout.rs:422
 msgid "Help"
 msgstr ""
 
-#: src/ui/window/layout.rs:103
+#: src/ui/window/layout.rs:132
 msgid "Main Menu"
 msgstr ""
 
-#: src/ui/window/layout.rs:110 src/ui/window/layout.rs:123
-msgid "Add Folder"
-msgstr ""
-
-#: src/ui/window/layout.rs:119
-msgid "Choose a folder to customize"
+#: src/ui/window/layout.rs:140
+msgid "Add Folder (Ctrl+O)"
 msgstr ""
 
 #: src/ui/window/layout.rs:142
+msgid "Add Folder"
+msgstr ""
+
+#: src/ui/window/layout.rs:163
 msgid "Choose a Folder…"
 msgstr ""
 
-#: src/ui/window/layout.rs:150
+#: src/ui/window/layout.rs:171
 msgid "No Customized Folders"
 msgstr ""
 
-#: src/ui/window/layout.rs:152
+#: src/ui/window/layout.rs:173
 msgid ""
 "Choose a folder to add a pictogram to it, like the Documents or Music "
 "folders have. The content of the folder is never modified."
 msgstr ""
 
-#: src/ui/window/layout.rs:164
+#: src/ui/window/layout.rs:185
 msgid ""
 "Custicon needs to see the real location of your folders. Custicon never "
 "modifies the content of a folder.\n"
@@ -1085,58 +1097,78 @@ msgid ""
 "Custicon. It works for an installation for all users too:"
 msgstr ""
 
-#: src/ui/window/layout.rs:169
+#: src/ui/window/layout.rs:190
 msgid "Allow Access to Your Home Folder"
 msgstr ""
 
-#: src/ui/window/layout.rs:180
+#: src/ui/window/layout.rs:203
 msgid "Search folders"
 msgstr ""
 
-#: src/ui/window/layout.rs:199 src/ui/window/layout.rs:200
+#: src/ui/window/layout.rs:224 src/ui/window/layout.rs:225
 msgid "Select Several Folders"
 msgstr ""
 
-#: src/ui/window/layout.rs:212
-msgid "Custicon cannot see your home folder"
-msgstr ""
-
-#: src/ui/window/layout.rs:213
-msgid "How to Fix"
-msgstr ""
-
-#: src/ui/window/layout.rs:218
-msgid "Some icons no longer match your icon theme or accent color"
-msgstr ""
-
-#: src/ui/window/layout.rs:220
-msgid "Regenerate"
-msgstr ""
-
-#: src/ui/window/layout.rs:223
-msgid "Repair…"
-msgstr ""
-
-#: src/ui/window/layout.rs:258
+#: src/ui/window/layout.rs:244
 msgid "Search Folders (Ctrl+F)"
 msgstr ""
 
-#: src/ui/window/layout.rs:259
+#: src/ui/window/layout.rs:245 src/ui/window/layout.rs:420
 msgid "Search Folders"
 msgstr ""
 
-#: src/ui/window/layout.rs:268
+#: src/ui/window/layout.rs:303
 msgid "No folder matches your search"
 msgstr ""
 
-#: src/ui/window/layout.rs:272
+#: src/ui/window/layout.rs:308
 msgid "Customized Folders"
 msgstr ""
 
-#: src/ui/window/layout.rs:357
+#: src/ui/window/layout.rs:339
+msgid "Set Up %d Folder"
+msgid_plural "Set Up %d Folders"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/window/layout.rs:346
+msgid "Regeneration: %(done)d of %(total)d"
+msgstr ""
+
+#: src/ui/window/layout.rs:419
+msgid "Choose a folder to customize"
+msgstr ""
+
+#: src/ui/window/layout.rs:438
 msgid ""
 "%s cannot show custom folder icons, so the icons made with Custicon will not "
 "appear in it."
+msgstr ""
+
+#: src/ui/window/layout.rs:504
+msgid "Custicon cannot see your home folder"
+msgstr ""
+
+#: src/ui/window/layout.rs:505
+msgid "How to Fix"
+msgstr ""
+
+#: src/ui/window/layout.rs:508
+msgid "%d folder to check"
+msgid_plural "%d folders to check"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/window/layout.rs:509
+msgid "Repair…"
+msgstr ""
+
+#: src/ui/window/layout.rs:512
+msgid "Some icons no longer match your icon theme or accent color"
+msgstr ""
+
+#: src/ui/window/layout.rs:513
+msgid "Regenerate"
 msgstr ""
 
 #: src/ui/window/library.rs:51
@@ -1264,11 +1296,11 @@ msgstr[1] ""
 msgid "Restore"
 msgstr ""
 
-#: src/ui/window/library.rs:263
+#: src/ui/window/library.rs:265
 msgid "The file contained nothing to restore."
 msgstr ""
 
-#: src/ui/window/library.rs:267
+#: src/ui/window/library.rs:269
 msgid "Restoration Finished"
 msgstr ""
 
@@ -1284,99 +1316,100 @@ msgstr ""
 msgid "Forget this folder (there is no icon to restore)"
 msgstr ""
 
-#: src/ui/window/maintenance.rs:69
+#: src/ui/window/maintenance.rs:67
 msgid "Repair %d Folder"
 msgid_plural "Repair %d Folders"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/ui/window/maintenance.rs:71 src/ui/window/maintenance.rs:108
+#: src/ui/window/maintenance.rs:69 src/ui/window/maintenance.rs:104
 msgid "Repair"
 msgstr ""
 
-#: src/ui/window/maintenance.rs:82
-msgid "%d folder to check"
-msgid_plural "%d folders to check"
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/ui/window/maintenance.rs:93 src/ui/window/rows.rs:249
+#: src/ui/window/maintenance.rs:89 src/ui/window/rows.rs:268
 msgid "Could Not Read the Saved Data"
 msgstr ""
 
-#: src/ui/window/maintenance.rs:99
+#: src/ui/window/maintenance.rs:95
 msgid "Nothing needs to be repaired."
 msgstr ""
 
-#: src/ui/window/maintenance.rs:104
+#: src/ui/window/maintenance.rs:100
 msgid "Repair Folders"
 msgstr ""
 
-#: src/ui/window/maintenance.rs:106
+#: src/ui/window/maintenance.rs:108
 msgid ""
 "Choose what Custicon should do. Nothing is changed until you click Repair."
 msgstr ""
 
-#: src/ui/window/maintenance.rs:147
+#: src/ui/window/maintenance.rs:145
 msgid "Could Not Repair the Folders"
 msgstr ""
 
-#: src/ui/window/maintenance.rs:155
+#: src/ui/window/maintenance.rs:154
 msgid ""
 "%(repaired)d repaired, %(forgotten)d forgotten, %(failed)d failed. Press F5 "
 "in %(manager)s to see the changes."
 msgstr ""
 
-#: src/ui/window/maintenance.rs:169
+#: src/ui/window/maintenance.rs:168
 msgid "Some Folders Could Not Be Repaired"
 msgstr ""
 
-#: src/ui/window/maintenance.rs:187
+#: src/ui/window/maintenance.rs:186
 msgid "There are no customized folders to regenerate."
 msgstr ""
 
-#: src/ui/window/maintenance.rs:227
+#: src/ui/window/maintenance.rs:235 src/ui/window/maintenance.rs:247
 msgid "Nothing needed to be updated."
 msgstr ""
 
-#: src/ui/window/maintenance.rs:235
+#: src/ui/window/maintenance.rs:237
+msgid "%(count)d icon updated. Press F5 in %(manager)s to see the changes."
+msgid_plural ""
+"%(count)d icons updated. Press F5 in %(manager)s to see the changes."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/ui/window/maintenance.rs:255
 msgid "Regeneration Complete"
 msgstr ""
 
-#: src/ui/window/mod.rs:118
+#: src/ui/window/mod.rs:157
 msgid "your file manager"
 msgstr ""
 
-#: src/ui/window/mod.rs:265
-msgid "Got It"
+#: src/ui/window/mod.rs:296
+msgid "Undo"
 msgstr ""
 
-#: src/ui/window/mod.rs:270
+#: src/ui/window/mod.rs:336
 msgid "Press F5 in %s to see the changes."
 msgstr ""
 
-#: src/ui/window/mod.rs:323
-msgid "Forget This Folder"
-msgstr ""
-
-#: src/ui/window/mod.rs:422
+#: src/ui/window/mod.rs:496
 msgid "Live preview with the folder icon of the current theme (%s)."
 msgstr ""
 
-#: src/ui/window/mod.rs:520
+#: src/ui/window/mod.rs:593
 msgid "SVG and PNG images"
 msgstr ""
 
-#: src/ui/window/mod.rs:526
+#: src/ui/window/mod.rs:599
 msgid "Choose a Pictogram File"
 msgstr ""
 
-#: src/ui/window/mod.rs:553
+#: src/ui/window/mod.rs:626
 msgid "Name Not Supported"
 msgstr ""
 
-#: src/ui/window/mod.rs:554
+#: src/ui/window/mod.rs:627
 msgid "This name is not valid UTF-8 text, so Custicon cannot use it."
+msgstr ""
+
+#: src/ui/window/rows.rs:81 src/ui/window/rows.rs:84
+msgid "Changes not applied"
 msgstr ""
 
 #: data/io.github.gor3pig.Custicon.desktop.in:3
