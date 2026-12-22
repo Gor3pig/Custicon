@@ -92,3 +92,57 @@ fn values_replace_their_marks_once() {
     );
     assert_eq!(fill("", &values), "");
 }
+
+fn quoted_lines(entry: &str, start: &str) -> Vec<String> {
+    let mut found: Vec<String> = Vec::new();
+    let mut is_inside = false;
+    for line in entry.lines() {
+        if !line.starts_with('"') {
+            is_inside = line.starts_with(start);
+            if is_inside {
+                found.push(String::new());
+            }
+        }
+        let text = line
+            .split_once('"')
+            .and_then(|(_, rest)| rest.strip_suffix('"'));
+        if let (true, Some(last), Some(text)) = (is_inside, found.last_mut(), text) {
+            last.push_str(text);
+        }
+    }
+    found
+}
+
+fn marks(text: &str) -> Vec<String> {
+    let mut found: Vec<String> = text
+        .split('%')
+        .skip(1)
+        .filter_map(|part| {
+            if part.starts_with('(') {
+                let (name, rest) = part.split_once(')')?;
+                return Some(format!("{name}{}", rest.get(..1)?));
+            }
+            part.get(..1)
+                .filter(|kind| ["d", "s"].contains(kind))
+                .map(str::to_owned)
+        })
+        .collect();
+    found.sort();
+    found
+}
+
+#[test]
+fn every_translation_keeps_the_marks_of_its_text() -> TestResult {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("po/fr.po");
+    let mut checked = 0;
+    for entry in std::fs::read_to_string(path)?.split("\n\n").skip(1) {
+        let originals = quoted_lines(entry, "msgid");
+        let expected = marks(originals.last().ok_or("no text")?);
+        for translated in quoted_lines(entry, "msgstr") {
+            assert_eq!(marks(&translated), expected, "{translated}");
+        }
+        checked += usize::from(!expected.is_empty());
+    }
+    assert!(checked > 50, "{checked}");
+    Ok(())
+}

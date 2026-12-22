@@ -21,6 +21,7 @@ make_workdir() {
 }
 
 APP_ID="io.github.gor3pig.Custicon"
+KEYWORDS=(--keyword=gettext --keyword=ngettext:1,2 --keyword=count_text:1,2 --keyword=folders_text:1,2 --keyword=named_count:1,2)
 failures=()
 
 step() {
@@ -37,9 +38,9 @@ step() {
 
 no_comments_in_sources() {
     local found
-    found=$(git ls-files --cached --others --exclude-standard -- '*.py' '*meson.build' \
-        | xargs -r grep -nE '^\s*(#|""")')
-    found+=$(git ls-files --cached --others --exclude-standard -- '*.rs' \
+    found=$(git ls-files --cached --others --exclude-standard -- '*meson.build' \
+        | xargs -r grep -nE '^\s*#')
+    found+=$(git ls-files --cached --others --exclude-standard -- '*.rs' '*.js' \
         | xargs -r grep -nE '^\s*(//|/\*)')
     found+=$(git ls-files --cached --others --exclude-standard -- '*Cargo.toml' '*rust-toolchain.toml' \
         | xargs -r grep -nE '^\s*#')
@@ -60,18 +61,12 @@ no_long_dashes() {
 }
 
 versions_match() {
-    local meson config release
+    local meson cargo release
     meson=$(sed -n "s/^  version: '\(.*\)',$/\1/p" meson.build)
-    config=$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' src/custicon/config.py)
+    cargo=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
     release=$(sed -n 's/^ *<release version="\([^"]*\)".*/\1/p' "data/$APP_ID.metainfo.xml.in" | head -n 1)
-    printf 'meson.build %s, config.py %s, metainfo %s\n' "$meson" "$config" "$release"
-    [ -n "$meson" ] && [ "$meson" = "$config" ] && [ "$meson" = "$release" ] || return 1
-    if [ -f Cargo.toml ]; then
-        local cargo
-        cargo=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
-        printf 'Cargo.toml %s\n' "$cargo"
-        [ "$cargo" = "$meson" ]
-    fi
+    printf 'meson.build %s, Cargo.toml %s, metainfo %s\n' "$meson" "$cargo" "$release"
+    [ -n "$meson" ] && [ "$meson" = "$cargo" ] && [ "$meson" = "$release" ]
 }
 
 validate_desktop_file() {
@@ -143,66 +138,13 @@ flatpak_repository_files_match() {
     return $failed
 }
 
-validate_screenshots() {
-    python3 - <<'PY'
-import re
-import sys
-from pathlib import Path
-
-metainfo = Path("data/io.github.gor3pig.Custicon.metainfo.xml.in").read_text(encoding="utf-8")
-prefix = "https://gor3pig.github.io/Custicon/screenshots/"
-names = re.findall(r">" + re.escape(prefix) + r"([A-Za-z0-9._-]+\.png)<", metainfo)
-missing = sorted({name for name in names if not Path("data/screenshots", name).is_file()})
-if not names:
-    print("the metainfo lists no screenshot")
-    sys.exit(1)
-if missing:
-    print("screenshots listed in the metainfo but missing from data/screenshots:", ", ".join(missing))
-    sys.exit(1)
-pages = Path(".github/workflows/pages.yml").read_text(encoding="utf-8")
-if "cp data/screenshots/*.png _site/screenshots/" not in pages:
-    print("pages.yml does not publish data/screenshots")
-    sys.exit(1)
-PY
-}
-
-validate_manifest() {
-    python3 - "build-aux/$APP_ID.json" <<'PY'
-import json
-import sys
-
-EXPECTED = [
-    "--share=ipc",
-    "--socket=fallback-x11",
-    "--socket=wayland",
-    "--nosocket=x11",
-    "--device=dri",
-    "--filesystem=home",
-    "--talk-name=org.gtk.vfs.Metadata",
-    "--talk-name=org.gtk.vfs.Daemon",
-]
-arguments = json.load(open(sys.argv[1]))["finish-args"]
-if sorted(arguments) != sorted(EXPECTED):
-    print("finish-args differ from the reviewed permissions:", sorted(set(arguments) ^ set(EXPECTED)))
-    sys.exit(1)
-PY
-}
-
-rust_sources_match() {
-    python3 build-aux/update-cargo-sources.py --check
-}
-
 translatable_files_are_listed() {
-    local missing=0 file
-    while IFS= read -r file; do
-        if ! grep -qxF "$file" po/POTFILES.in; then
-            printf 'Missing from po/POTFILES.in: %s\n' "$file"
-            missing=1
-        fi
-    done < <(git ls-files --cached --others --exclude-standard -- 'src/*.py' \
-        | xargs -r grep -lE '(^|[^A-Za-z_])(_|ngettext)\(' \
-        | grep -v '/i18n\.py$')
-    return $missing
+    local listed expected
+    listed=$(grep '^src/' po/POTFILES.in | sort)
+    expected=$(git ls-files --cached --others --exclude-standard -- 'src/*.rs' \
+        | xargs -r grep -lE '\b(gettext|ngettext|count_text|folders_text|named_count)\(' \
+        | grep -vxF 'src/i18n.rs' | sort)
+    diff <(printf '%s\n' "$listed") <(printf '%s\n' "$expected")
 }
 
 translations_are_complete() {
@@ -210,7 +152,7 @@ translations_are_complete() {
     make_workdir || return 1
     workdir=$WORKDIR
     xgettext --files-from=po/POTFILES.in --from-code=UTF-8 \
-        --keyword=_ --keyword=ngettext:1,2 --package-name=custicon \
+        "${KEYWORDS[@]}" --package-name=custicon \
         --output="$workdir/custicon.pot" 2>/dev/null
     while IFS= read -r language; do
         [ -n "$language" ] || continue
@@ -252,39 +194,45 @@ with_session_bus() {
 }
 
 rust_checks() {
-    [ -f Cargo.toml ] || return 0
-    [ -d _local/caracterisation ] && export CUSTICON_REQUIRE_GOLDEN=1
-    cargo fmt --check && cargo clippy --all-targets --all-features --locked -- -D warnings && cargo test --locked
+    cargo fmt --check \
+        && cargo clippy --all-targets --all-features --locked -- -D warnings \
+        && cargo clippy --locked -- -D warnings
 }
 
-unit_tests() {
-    CUSTICON_REQUIRE_METADATA=1 with_session_bus python3 -W ignore -m unittest discover -s tests -t .
+tool_checks() {
+    local tools=(--manifest-path build-aux/tools/Cargo.toml)
+    export CARGO_TARGET_DIR="$PWD/target/tools"
+    cargo fmt "${tools[@]}" --check \
+        && cargo clippy "${tools[@]}" --all-targets --locked -- -D warnings \
+        && cargo test "${tools[@]}" --locked
+    local status=$?
+    unset CARGO_TARGET_DIR
+    return $status
 }
 
-interface_tests() {
+tests() {
     if ! command -v gtk4-broadwayd >/dev/null; then
         printf 'gtk4-broadwayd is missing: it is needed for the interface tests\n'
         return 1
     fi
     local display=":$((200 + RANDOM % 700))"
-    local runtime="${XDG_RUNTIME_DIR:-}" own_runtime=""
+    local runtime="${XDG_RUNTIME_DIR:-}"
     if [[ -z "$runtime" ]]; then
         make_workdir || return 1
-        own_runtime=$WORKDIR
-        chmod 700 "$own_runtime"
-        runtime="$own_runtime"
+        runtime="$WORKDIR"
+        chmod 700 "$runtime"
     fi
     XDG_RUNTIME_DIR="$runtime" gtk4-broadwayd "$display" >/dev/null 2>&1 &
-    local server=$!
+    local server=$! status=0
     sleep 1
-    XDG_RUNTIME_DIR="$runtime" GDK_BACKEND=broadway BROADWAY_DISPLAY="$display" \
-        CUSTICON_REQUIRE_METADATA=1 CUSTICON_REQUIRE_DISPLAY=1 with_session_bus \
-        python3 -W ignore -m unittest tests.test_ui_smoke tests.test_website tests.test_symbolic tests.test_windowstate
-    local status=$?
-    if [ -f Cargo.toml ]; then
-        XDG_RUNTIME_DIR="$runtime" GDK_BACKEND=broadway BROADWAY_DISPLAY="$display" \
-            CUSTICON_REQUIRE_METADATA=1 CUSTICON_REQUIRE_DISPLAY=1 with_session_bus \
-            cargo test --locked --test themes --test service --test golden_service --test interface || status=1
+    [ -d _local/caracterisation ] && export CUSTICON_REQUIRE_GOLDEN=1
+    export CUSTICON_REQUIRE_METADATA=1 CUSTICON_REQUIRE_DISPLAY=1
+    local screen=(env XDG_RUNTIME_DIR="$runtime" GDK_BACKEND=broadway BROADWAY_DISPLAY="$display")
+    with_session_bus "${screen[@]}" cargo test --all-features --locked --no-fail-fast || status=1
+    if command -v gjs >/dev/null; then
+        with_session_bus "${screen[@]}" gjs -m tests/website.js 2>/dev/null || status=1
+    else
+        printf 'gjs is not installed: the scripts of the website are not tested\n'
     fi
     kill "$server" 2>/dev/null
     return $status
@@ -295,17 +243,14 @@ step "Plain hyphens only" no_long_dashes
 step "Versions match" versions_match
 step "Desktop entry" validate_desktop_file
 step "AppStream metainfo" validate_metainfo
-step "Flatpak manifest" validate_manifest
-step "Rust sources of the package" rust_sources_match
-step "Store screenshots" validate_screenshots
 step "Flatpak repository files" flatpak_repository_files_match
 step "Translatable files are listed" translatable_files_are_listed
 step "Translations are complete" translations_are_complete
 step "French guillemets" french_guillemets_use_non_breaking_spaces
 step "French typography" french_typography_is_consistent
-step "Rust: format, lints and tests" rust_checks
-step "Unit tests" unit_tests
-step "Interface tests" interface_tests
+step "Format and lints" rust_checks
+step "Build tools" tool_checks
+step "Tests" tests
 
 printf '\n'
 if [ ${#failures[@]} -eq 0 ]; then

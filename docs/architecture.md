@@ -20,27 +20,37 @@ seulement la ligne `Icon=` de la section `[Desktop Entry]` (le reste du fichier 
 
 ## Organisation du code
 
-Le code est dans `src/custicon/`. La logique ne dépend de GTK que pour la résolution des thèmes et l’interface.
+Custicon est écrit en Rust, avec GTK4 et Libadwaita (`gtk4-rs`). Le code est dans `src/` et forme une seule bibliothèque, plus un
+petit programme (`main.rs`). Le dossier `src/custicon/` ne contient que les jeux de pictogrammes. La logique ne dépend de GTK que pour
+la résolution des thèmes et l’interface. Le code n’a ni `unwrap` ni `expect`, et les règles de `Cargo.toml` les refusent. Deux modules seulement ont un bloc `unsafe`, pour appeler une fonction C que les bibliothèques Rust ne proposent pas : `metadata.rs` et `i18n.rs`.
 
 | Module | Rôle |
 |---|---|
-| `themes.py` | Résolution des icônes avec `Gtk.IconTheme`, lecture du thème actif et de la couleur d’accent par le portail de réglages, recherche de pictogrammes. |
-| `textglyph.py` | Conversion de 1 à 3 caractères en tracé SVG (Pango et cairo), pour les pictogrammes en lettres. |
-| `keywords.py`, `textutil.py` | Dictionnaires hors ligne mots français vers fragments de noms (thème et jeu Phosphor), et normalisation sans accents ni casse. |
-| `iconsets.py`, `phosphor/`, `emoji/`, `brands/` | Registre des jeux de pictogrammes livrés (noms préfixés `phosphor:`, `emoji:`, `brand:`), chacun avec son index (étiquettes, catégories, noms français) et sa licence. Les données viennent de `build-aux/update-icon-sets.py`, épinglé sur un commit et des empreintes. |
-| `suggestions.py` | Suggestions de pictogrammes d’après les mots du nom du dossier, réparties entre les jeux. |
-| `render.py` | Rendu des SVG et des PNG avec librsvg et cairo. |
-| `color.py` | Couleur de la face du dossier et teinte automatique plus foncée. |
-| `compose.py` | Assemblage du SVG final, recoloration du pictogramme, teinte du dossier, nettoyage des fichiers fournis. |
-| `metadata.py` | Lecture, écriture et suppression de `metadata::custom-icon` (moteur GVfs), avec relecture. |
-| `dotdirectory.py` | Moteur `.directory` : édition ligne à ligne de `Icon=`, écriture atomique, refus des liens symboliques et des fichiers trop gros, relecture. |
-| `environment.py` | Détection du bureau (`XDG_CURRENT_DESKTOP`, sonde du portail KDE en repli) et choix du moteur ; bureau inconnu = gestionnaire par défaut lu dans `mimeapps.list` (Dolphin, PCManFM-Qt : `.directory`), sinon GVfs ; bureau mixte = GVfs ; liste des bureaux non pris en charge. |
-| `store.py` | Registre JSON, images générées rangées par empreinte du contenu, copies des pictogrammes, apparence mémorisée (`defaults.json`), styles (`styles.json`) et pictogrammes récents et favoris (`picker.json`). |
-| `service.py` | Appliquer (un dossier ou plusieurs avec `apply_many`, qui continue après un échec et rend un compte rendu), réinitialiser (un dossier ou tous), annuler un retrait, retrouver un dossier déplacé, régénérer, styles, nettoyage. Seul point d’entrée de l’interface. |
-| `environment.py` | Adaptation à l’exécution dans un bac à sable Flatpak, détection de l’accès au dossier personnel. |
-| `aboutinfo.py` | Notes de version lues dans la metainfo (français ou anglais) et adresse du guide selon la langue. |
-| `ui/` | Fenêtre (liste, mode sélection, lot de dossiers), éditeur en deux colonnes (aperçu manipulable à la souris), palette de pastilles (`palette.py`), sélecteur de pictogramme (`Gtk.GridView`), boîte « À propos » et logique de présentation. |
-| `app.py`, `capture.py` | Application, et mode capture d’écran sans affichage. |
+| `themes.rs`, `portal.rs`, `inifile.rs` | Résolution des icônes avec `Gtk.IconTheme`, lecture du thème actif et de la couleur d’accent par le portail de réglages ou les fichiers de configuration, recherche de pictogrammes. |
+| `textglyph.rs` | Conversion de 1 à 3 caractères en tracé SVG (Pango et cairo), pour les pictogrammes en lettres. |
+| `keywords.rs`, `textutil.rs` | Dictionnaires hors ligne mots français vers fragments de noms (thème et jeu Phosphor), et normalisation sans accents ni casse. |
+| `iconsets.rs`, `customsets.rs` | Registre des jeux de pictogrammes livrés (noms préfixés `phosphor:`, `emoji:`, `brand:`), chacun avec son index (étiquettes, catégories, noms français) et sa licence, et jeux personnels. |
+| `suggestions.rs` | Suggestions de pictogrammes d’après les mots du nom du dossier, réparties entre les jeux. |
+| `render.rs` | Rendu des SVG et des PNG avec librsvg et cairo. |
+| `color.rs` | Couleur de la face du dossier et teinte automatique plus foncée. |
+| `compose.rs`, `css.rs` | Assemblage du SVG final, recoloration du pictogramme, teinte du dossier, nettoyage des fichiers fournis. |
+| `xmldecl.rs`, `xmllimits.rs`, `xmltree.rs` | Lecture des documents SVG : encodages, limites (entités, attributs, éléments, profondeur), arbre modifiable. |
+| `metadata.rs` | Lecture, écriture et suppression de `metadata::custom-icon` (moteur GVfs), avec relecture. |
+| `dotdirectory.rs` | Moteur `.directory` : édition ligne à ligne de `Icon=`, écriture atomique, refus des liens symboliques et des fichiers trop gros, relecture. |
+| `environment.rs` | Détection du bureau (`XDG_CURRENT_DESKTOP`, sonde du portail KDE en repli) et choix du moteur ; bureau inconnu = gestionnaire par défaut lu dans `mimeapps.list` (Dolphin, PCManFM-Qt : `.directory`), sinon GVfs ; bureau mixte = GVfs ; bureaux non pris en charge. Adaptation au bac à sable Flatpak et détection de l’accès au dossier personnel. |
+| `atomic.rs` | Écritures atomiques, verrou entre plusieurs programmes, nettoyage des fichiers temporaires abandonnés. |
+| `store.rs`, `registry.rs` | Registre JSON, images générées rangées par empreinte du contenu, copies des pictogrammes. |
+| `preferences.rs`, `library.rs`, `backup.rs` | Apparence mémorisée (`defaults.json`), styles (`styles.json`), pictogrammes récents et favoris (`picker.json`), exports et sauvegardes. |
+| `service.rs`, `reports.rs` | Appliquer (un dossier ou plusieurs avec `apply_many`, qui continue après un échec et rend un compte rendu), réinitialiser, annuler un retrait, retrouver un dossier déplacé, régénérer, réparer, nettoyer. Seul point d’entrée de l’interface. |
+| `aboutinfo.rs`, `i18n.rs` | Notes de version lues dans la metainfo et adresse du guide selon la langue ; traductions. |
+| `ui/` | Fenêtre (liste, mode sélection, lot de dossiers), éditeur en deux colonnes (aperçu manipulable à la souris), palette de pastilles, sélecteur de pictogramme (`Gtk.GridView`), jeux personnels, boîte « À propos » et logique de présentation. |
+| `app.rs`, `capture.rs` | Application, et mode capture d’écran (fonction `capture`, absente du paquet). |
+
+L’outil `build-aux/tools/` prépare les données du dépôt :
+
+- `cargo run --manifest-path build-aux/tools/Cargo.toml -- icon-sets` refait les trois jeux livrés depuis leurs dépôts d’origine,
+  épinglés sur un commit et une empreinte du contenu ;
+- `cargo run --manifest-path build-aux/tools/Cargo.toml -- cargo-sources` met `build-aux/cargo-sources.json` à jour depuis `Cargo.lock`.
 
 ## Fidélité au thème
 
@@ -90,10 +100,10 @@ externes sont retirés, et la taille est limitée à 5 Mo.
 | `--socket=wayland`, `--socket=fallback-x11`, `--share=ipc` | Affichage GTK. |
 | `--nosocket=x11` | Empêche le socket X11 permanent : `flatpak build-finish` de Flatpak 1.16 (celui du CI) l’ajoute de lui-même quand `fallback-x11` est demandé, ce qui donnerait toujours accès à X11. À placer **après** les sockets. |
 | `--device=dri` | Accélération graphique : sans elle, GTK4 dessine en logiciel et l’interface devient lente (ajoutée en 1.4.1). |
-| `--filesystem=home` | Voir le **vrai chemin** des dossiers. Ce n’est plus en lecture seule depuis la 1.4.2 : `home:ro` (D-034) ne fonctionnait pas sur openSUSE Tumbleweed, alors que `home` oui (constaté par le demandeur, cause non élucidée). Avec GVfs, l’application n’écrit jamais dans les dossiers (des tests vérifient que leur contenu est inchangé) : seul le service GVfs de l’hôte écrit la métadonnée, hors du bac à sable. Avec le moteur `.directory` (KDE, LXQt), c’est l’application qui écrit, d’où l’accès en écriture indispensable. Un accès plus restreint est dangereux : le point de montage vu du bac à sable diffère alors de celui de l’hôte et GVfs écrit dans un arbre que Nautilus ne lit pas, sans erreur. Les dossiers de thèmes de l’hôte sont visibles sans cette permission. Le dossier de données de l’application reste accessible en écriture. |
+| `--filesystem=home` | Voir le **vrai chemin** des dossiers. Ce n’est plus en lecture seule depuis la 1.4.2 : `home:ro` ne fonctionnait pas sur openSUSE Tumbleweed, alors que `home` oui (cause non élucidée). Avec GVfs, l’application n’écrit jamais dans les dossiers (des tests vérifient que leur contenu est inchangé) : seul le service GVfs de l’hôte écrit la métadonnée, hors du bac à sable. Avec le moteur `.directory` (KDE, LXQt), c’est l’application qui écrit, d’où l’accès en écriture indispensable. Un accès plus restreint est dangereux : le point de montage vu du bac à sable diffère alors de celui de l’hôte et GVfs écrit dans un arbre que Nautilus ne lit pas, sans erreur. Les dossiers de thèmes de l’hôte sont visibles sans cette permission. Le dossier de données de l’application reste accessible en écriture. |
 | `--talk-name=org.gtk.vfs.Metadata` et `org.gtk.vfs.Daemon` | Communiquer avec le démon de métadonnées de GVfs. Sans les deux, l’écriture est refusée. |
 
-Il n’y a pas d’accès au réseau, ni à `org.freedesktop.Flatpak` (pas d’évasion du bac à sable). `check.sh` fige la liste des `finish-args`. Un utilisateur ou un administrateur peut toujours retirer une permission par une surcharge (Flatseal, `flatpak override`, y compris globale ou système) : aucune option du manifeste n’y change rien, l’application détecte donc l’absence d’accès au dossier personnel et indique la commande.
+Il n’y a pas d’accès au réseau, ni à `org.freedesktop.Flatpak` (pas d’évasion du bac à sable). `tests/project.rs` fige la liste des `finish-args`. Un utilisateur ou un administrateur peut toujours retirer une permission par une surcharge (Flatseal, `flatpak override`, y compris globale ou système) : aucune option du manifeste n’y change rien, l’application détecte donc l’absence d’accès au dossier personnel et indique la commande.
 
 ### Le dossier de données de GVfs
 
@@ -101,10 +111,10 @@ Le client GVfs construit le chemin du fichier de métadonnées à partir de `XDG
 transmet au démon de l’hôte, qui y écrit. Dans un bac à sable, cette variable désigne le dossier de
 données privé de l’application : l’écriture réussissait, mais dans un fichier que Nautilus ne lit jamais.
 
-`environment.py` redirige donc `XDG_DATA_HOME` vers le dossier de données de l’hôte (`HOST_XDG_DATA_HOME`,
-ou `~/.local/share`) **dans le programme, avant tout import de GLib**. L’option `--env` du manifeste ne
+`main.rs` relance donc le programme avec `XDG_DATA_HOME` tourné vers le dossier de données de l’hôte (`HOST_XDG_DATA_HOME`,
+ou `~/.local/share`), **avant tout appel à GLib qui lirait cette variable**. L’option `--env` du manifeste ne
 suffit pas, car Flatpak réimpose la variable. Le dossier propre de l’application (registre, images) est
-conservé dans `CUSTICON_DATA_HOME`. `metadata.py` refuse d’écrire si GLib n’utilise pas le dossier de l’hôte.
+conservé dans `CUSTICON_DATA_HOME`. `metadata.rs` refuse d’écrire si GLib n’utilise pas le dossier de l’hôte.
 
 ### Le sélecteur de dossiers
 
@@ -119,12 +129,15 @@ L’interface le rappelle à chaque endroit où cela compte.
 
 ## Tests et contrôles
 
-`./check.sh` lance, dans l’ordre : absence de commentaires dans le code, cohérence des versions,
-validation du fichier `.desktop`, des métadonnées AppStream et du manifeste, complétude des traductions et
-typographie française, tests unitaires, puis tests de l’interface et du site web (WebKit) sur un affichage Broadway virtuel
-(jamais sur la session graphique de l’utilisateur).
+`./check.sh` lance, dans l’ordre : absence de commentaires dans le code, cohérence des versions, validation du fichier `.desktop`
+et des métadonnées AppStream, complétude des traductions et typographie française, mise en forme et règles du code (`cargo fmt`,
+`clippy`), tests de l’outil de préparation, puis tous les tests (`cargo test`) et ceux du site web (`tests/website.js`, dans WebKit avec `gjs`)
+sur un affichage Broadway virtuel, jamais sur la session graphique de l’utilisateur.
 
-Les tests qui touchent à GVfs vérifient les métadonnées réelles et se sautent si le service est absent.
+Les tests qui touchent à GVfs vérifient les métadonnées réelles et se sautent si le service est absent, sauf avec
+`CUSTICON_REQUIRE_METADATA=1` (cas de `check.sh`), où ils échouent.
+
+Les mesures de vitesse sont dans `benches/` : `cargo bench`.
 
 ## Traductions
 
@@ -132,9 +145,9 @@ Les textes sont en anglais dans le code et traduits avec gettext (`po/`). La lan
 
 ## Capture d’écran
 
-`python3 -m custicon --capture <écran> --out <fichier.png>` produit une image de l’interface à partir de données
-de démonstration, sans ouvrir de fenêtre sur le bureau lorsqu’il est lancé sous Broadway. Ce mode est réservé au développement : `capture.py` n’est pas installé avec l’application. Les captures de
-cette documentation sont produites ainsi.
+`cargo run --features capture -- --capture <écran> --out <fichier.png>` produit une image de l’interface à partir de données
+de démonstration, sans ouvrir de fenêtre sur le bureau lorsqu’il est lancé sous Broadway. Ce mode est réservé au développement :
+le paquet est compilé sans la fonction `capture`. Les captures de cette documentation sont produites ainsi.
 
 ## Sécurité
 
@@ -142,16 +155,16 @@ Custicon lit des fichiers qu’il ne maîtrise pas (pictogrammes choisis, thème
 de données) et écrit une métadonnée dans les dossiers de l’utilisateur. Ce qui est garanti :
 
 - **Le contenu des dossiers n’est jamais modifié.** Seul l’attribut `metadata::custom-icon` est écrit, par le
-  service GVfs ; sous KDE et LXQt, seule la ligne `Icon=` d’un fichier `.directory` est écrite, et le fichier créé par Custicon est supprimé au retrait. Dans Flatpak, le dossier personnel est accessible en écriture (D-061) : la garantie repose sur le code et sur les tests, plus sur un montage en lecture seule.
+  service GVfs ; sous KDE et LXQt, seule la ligne `Icon=` d’un fichier `.directory` est écrite, et le fichier créé par Custicon est supprimé au retrait. Dans Flatpak, le dossier personnel est accessible en écriture : la garantie repose sur le code et sur les tests, plus sur un montage en lecture seule.
 - **Aucun accès au réseau**, et aucune donnée envoyée. Le rendu SVG ne lit rien hors de son propre dossier.
 - **Entrées bornées et refusées proprement** (voir « Composition ») : taille de fichier, dimensions des images,
-  nombre d’éléments et profondeur des SVG, nombres non finis. Les scripts, objets étrangers et références
+  nombre d’éléments, d’attributs, profondeur et entités des SVG, nombres non finis. Les scripts, objets étrangers et références
   externes d’un SVG sont retirés.
 - **Isolation du pictogramme** : un pictogramme SVG est incorporé comme document séparé et ne peut pas modifier
   l’apparence du dossier.
 - **Reprise après arrêt brutal** : le registre est écrit avant la métadonnée, avec retour arrière en cas
   d’échec ; l’icône d’origine de l’utilisateur n’est jamais perdue. Le registre est écrit de façon atomique,
-  doublé d’une sauvegarde, et validé à la lecture.
+  doublé d’une sauvegarde, et validé à la lecture. Un verrou évite que deux programmes s’effacent mutuellement leurs changements.
 - **Nettoyage prudent** : une image n’est supprimée que si aucun dossier ne la référence.
 
 ## Fonctions de la 1.4
@@ -162,10 +175,10 @@ de données) et écrit une métadonnée dans les dossiers de l’utilisateur. Ce
 - **Sélecteur** : grille virtualisée, catégories, barre latérale (suggestions, récents, favoris) masquée sur fenêtre étroite.
 - **Éditeur** : deux colonnes dans un `Adw.BreakpointBin` (une seule colonne sous 600 sp). Le glisser (`Gtk.GestureDrag`) et la molette
   agissent sur le brouillon sans passer par les curseurs, qui suivent.
-- **Plusieurs dossiers** : un lot (`MainWindow._batch`) se forme depuis le sélecteur de dossiers, le dépôt de fichiers ou le mode sélection
+- **Plusieurs dossiers** : un lot se forme depuis le sélecteur de dossiers, le dépôt de fichiers ou le mode sélection
   de la liste. Il est protégé du rechargement automatique de la fenêtre.
 - **Site web** : `data/website/`, page anglaise et page française, diaporama et visionneuse en JavaScript simple, redirection selon la langue
-  du navigateur (`language.js`, choix mémorisé). `tests/test_website.py` vérifie les liens et rejoue ces comportements dans WebKit.
+  du navigateur (`language.js`, choix mémorisé). `tests/project.rs` vérifie les liens et `tests/website.js` rejoue ces comportements dans WebKit.
 
 ## Fonctions ajoutées après la 1.0
 
@@ -175,7 +188,7 @@ de données) et écrit une métadonnée dans les dossiers de l’utilisateur. Ce
 - **Pictogramme en texte** : le texte est converti en SVG vectoriel avant l’enregistrement, puis rangé comme une copie de pictogramme.
   La régénération réutilise cette copie et ne dépend donc pas de la police.
 - **Styles et apparence mémorisée** : deux fichiers JSON du dossier de données, validés strictement à la lecture ; un fichier abîmé
-  donne les valeurs d’origine sans erreur. L’export écrit directement le fichier choisi, car le sélecteur du bac à sable ne donne
-  accès qu’à ce fichier.
+  donne les valeurs d’origine sans erreur. L’export est atomique quand c’est possible, et écrit directement
+  le fichier choisi quand le sélecteur du bac à sable ne donne accès qu’à ce fichier.
 - **Retrouver un dossier** : le registre est modifié avant la métadonnée, comme pour `apply`, avec retour arrière ; l’icône d’origine est conservée.
 - **Ouverture depuis Nautilus** : `HANDLES_OPEN`, `MimeType=inode/directory` et `Exec=custicon %F`. Une seule instance, qui réutilise sa fenêtre.

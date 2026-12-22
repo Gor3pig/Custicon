@@ -55,7 +55,7 @@ suivi par le workflow Pages (par exemple `.github/workflows/pages.yml`) relance 
 
 ## Publier une version
 
-1. **Mettre à jour les versions** dans `meson.build`, `src/custicon/config.py` et dans la première entrée
+1. **Mettre à jour les versions** dans `meson.build`, `Cargo.toml` (puis `cargo check`, qui met `Cargo.lock` à jour) et dans la première entrée
    `<release>` de `data/io.github.gor3pig.Custicon.metainfo.xml.in`, avec ses notes en anglais.
    Régénérer `po/custicon.pot`, puis traduire les nouveaux textes dans `po/fr.po`.
 2. **Contrôler** avec `./check.sh`. L’étape « Versions match » vérifie que les trois numéros sont identiques.

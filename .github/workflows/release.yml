@@ -68,9 +68,9 @@ jobs:
         id: version
         run: |
           version=$(sed -n "s/^  version: '\(.*\)',$/\1/p" meson.build)
-          config_version=$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' src/custicon/config.py)
+          cargo_version=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
           release_version=$(sed -n 's/^ *<release version="\([^"]*\)".*/\1/p' data/io.github.gor3pig.Custicon.metainfo.xml.in | head -n 1)
-          for found in "meson.build:$version" "config.py:$config_version" "metainfo release:$release_version"; do
+          for found in "meson.build:$version" "Cargo.toml:$cargo_version" "metainfo release:$release_version"; do
             if [ "${found#*:}" != "$version" ]; then
               echo "${found%%:*} says ${found#*:}, but meson.build says $version"
               exit 1
