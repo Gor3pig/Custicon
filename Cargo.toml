@@ -17,12 +17,21 @@ path = "src/main.rs"
 [dependencies]
 base64 = "0.22"
 cairo-rs = { version = "0.22", default-features = false, features = ["png"] }
+encoding_rs = "0.8"
+gio = "0.22"
+librsvg = "=2.63.5"
 roxmltree = "0.21"
 thiserror = "2"
 
 [dev-dependencies]
+criterion = { version = "0.8", default-features = false, features = ["cargo_bench_support"] }
+proptest = { version = "1", default-features = false, features = ["std"] }
 serde_json = { version = "1", features = ["float_roundtrip"] }
 sha2 = "0.10"
+
+[[bench]]
+name = "icons"
+harness = false
 
 [lints.rust]
 unsafe_code = "forbid"
@@ -45,3 +54,6 @@ opt-level = 3
 
 [profile.dev]
 debug = "line-tables-only"
+
+[profile.dev.package."*"]
+opt-level = 2

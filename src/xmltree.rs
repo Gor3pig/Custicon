@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 
 use crate::error::{CusticonError, Result};
+use crate::xmldecl::decode_document;
 
 pub const SVG_NS: &str = "http://www.w3.org/2000/svg";
 pub const XLINK_NS: &str = "http://www.w3.org/1999/xlink";
@@ -136,72 +137,6 @@ pub fn max_depth_exceeds(root: &Element, limit: usize) -> bool {
         stack.extend(element.children.iter().map(|child| (child, depth + 1)));
     }
     false
-}
-
-fn utf16_to_string(bytes: &[u8], big_endian: bool) -> Result<String> {
-    if !bytes.len().is_multiple_of(2) {
-        return Err(CusticonError::invalid_icon("invalid UTF-16 data"));
-    }
-    let units: Vec<u16> = bytes
-        .as_chunks::<2>()
-        .0
-        .iter()
-        .map(|pair| {
-            if big_endian {
-                u16::from_be_bytes(*pair)
-            } else {
-                u16::from_le_bytes(*pair)
-            }
-        })
-        .collect();
-    String::from_utf16(&units).map_err(CusticonError::invalid_icon)
-}
-
-fn declared_encoding(data: &[u8]) -> Option<String> {
-    if !data.starts_with(b"<?xml") {
-        return None;
-    }
-    let end = data.windows(2).position(|pair| pair == b"?>")?;
-    let declaration = String::from_utf8_lossy(&data[..end]).into_owned();
-    let lowered = declaration.to_ascii_lowercase();
-    let after = &declaration[lowered.find("encoding")? + "encoding".len()..];
-    let after = after.trim_start().strip_prefix('=')?.trim_start();
-    let quote = after.chars().next().filter(|c| *c == '"' || *c == '\'')?;
-    let rest = &after[1..];
-    Some(rest[..rest.find(quote)?].to_owned())
-}
-
-fn decode_document(data: &[u8]) -> Result<String> {
-    if let Some(rest) = data.strip_prefix(&[0xEF, 0xBB, 0xBF]) {
-        return String::from_utf8(rest.to_vec()).map_err(CusticonError::invalid_icon);
-    }
-    if let Some(rest) = data.strip_prefix(&[0xFF, 0xFE]) {
-        return utf16_to_string(rest, false);
-    }
-    if let Some(rest) = data.strip_prefix(&[0xFE, 0xFF]) {
-        return utf16_to_string(rest, true);
-    }
-    let encoding = declared_encoding(data).map(|name| name.to_ascii_lowercase());
-    match encoding.as_deref() {
-        None | Some("utf-8" | "utf8") => {
-            String::from_utf8(data.to_vec()).map_err(CusticonError::invalid_icon)
-        }
-        Some("us-ascii" | "ascii") => {
-            if data.is_ascii() {
-                Ok(data.iter().map(|byte| char::from(*byte)).collect())
-            } else {
-                Err(CusticonError::invalid_icon(
-                    "not well-formed (invalid token)",
-                ))
-            }
-        }
-        Some("iso-8859-1" | "iso_8859-1" | "latin1" | "latin-1" | "l1") => {
-            Ok(data.iter().map(|byte| char::from(*byte)).collect())
-        }
-        Some(other) => Err(CusticonError::invalid_icon(format!(
-            "unknown encoding: {other}"
-        ))),
-    }
 }
 
 fn convert_node(node: roxmltree::Node<'_, '_>) -> Element {
