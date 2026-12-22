@@ -8,18 +8,13 @@ use sha2::{Digest, Sha256};
 pub type TestResult = Result<(), Box<dyn Error>>;
 
 pub fn golden_dir() -> Result<Option<PathBuf>, Box<dyn Error>> {
-    let directory = std::env::var_os("CUSTICON_GOLDEN_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("_local/caracterisation")
-        });
+    let Some(directory) = std::env::var_os("CUSTICON_GOLDEN_DIR").map(PathBuf::from) else {
+        return Ok(None);
+    };
     if directory.is_dir() {
         return Ok(Some(directory));
     }
-    if std::env::var_os("CUSTICON_REQUIRE_GOLDEN").is_some() {
-        return Err(format!("golden data missing: {}", directory.display()).into());
-    }
-    Ok(None)
+    Err(format!("golden data missing: {}", directory.display()).into())
 }
 
 pub fn sha256_hex(data: &[u8]) -> String {

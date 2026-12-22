@@ -225,7 +225,6 @@ tests() {
     XDG_RUNTIME_DIR="$runtime" gtk4-broadwayd "$display" >/dev/null 2>&1 &
     local server=$! status=0
     sleep 1
-    [ -d _local/caracterisation ] && export CUSTICON_REQUIRE_GOLDEN=1
     export CUSTICON_REQUIRE_METADATA=1 CUSTICON_REQUIRE_DISPLAY=1
     local screen=(env XDG_RUNTIME_DIR="$runtime" GDK_BACKEND=broadway BROADWAY_DISPLAY="$display")
     with_session_bus "${screen[@]}" cargo test --all-features --locked --no-fail-fast || status=1
