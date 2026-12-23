@@ -10,7 +10,6 @@ use std::collections::{HashMap, HashSet};
 use std::fmt;
 use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
-use std::time::Duration;
 
 use adw::prelude::*;
 use gtk::glib::{self, clone};
@@ -43,7 +42,6 @@ use rows::{Row, Signature};
 const SUGGESTION_LIMIT: usize = 6;
 const PICKER_SUGGESTION_LIMIT: usize = 8;
 const SUGGESTION_ICON_SIZE: i32 = 22;
-const PREVIEW_DELAY: Duration = Duration::from_millis(50);
 const TOAST_SECONDS: u32 = 8;
 
 #[derive(Debug, Clone, PartialEq)]
@@ -112,7 +110,7 @@ pub struct MainWindow {
     plain_textures: RefCell<HashMap<(PathBuf, u16), gdk::Texture>>,
     suggested: RefCell<Suggested>,
     shown_error: RefCell<Option<String>>,
-    preview_source: RefCell<Option<glib::SourceId>>,
+    preview_waits: Cell<bool>,
     regeneration: RefCell<Option<Regeneration>>,
     regeneration_source: RefCell<Option<glib::SourceId>>,
 }
@@ -201,7 +199,7 @@ impl MainWindow {
             plain_textures: RefCell::default(),
             suggested: RefCell::default(),
             shown_error: RefCell::default(),
-            preview_source: RefCell::default(),
+            preview_waits: Cell::new(false),
             regeneration: RefCell::default(),
             regeneration_source: RefCell::default(),
         });
@@ -498,26 +496,21 @@ impl MainWindow {
         self.schedule_preview();
     }
 
-    fn cancel_preview(&self) {
-        if let Some(waiting) = self.preview_source.take() {
-            waiting.remove();
-        }
-    }
-
     fn schedule_preview(self: &Rc<Self>) {
-        self.cancel_preview();
-        let source = glib::timeout_add_local_once(
-            PREVIEW_DELAY,
-            clone!(
-                #[weak(rename_to = this)]
-                self,
-                move || {
-                    this.preview_source.take();
-                    this.render_preview();
-                }
-            ),
-        );
-        self.preview_source.replace(Some(source));
+        if self.preview_waits.replace(true) {
+            return;
+        }
+        self.window.add_tick_callback(clone!(
+            #[weak(rename_to = this)]
+            self,
+            #[upgrade_or]
+            glib::ControlFlow::Break,
+            move |_, _| {
+                this.preview_waits.set(false);
+                this.render_preview();
+                glib::ControlFlow::Break
+            }
+        ));
     }
 
     fn scale(&self) -> u16 {
@@ -762,7 +755,6 @@ impl MainWindow {
     }
 
     fn on_close(&self) {
-        self.cancel_preview();
         if let Some(running) = self.regeneration_source.take() {
             running.remove();
             self.regeneration.replace(None);

@@ -1,6 +1,6 @@
 mod support;
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::VecDeque;
 use std::fs;
 use std::os::unix::ffi::OsStrExt;
@@ -26,9 +26,10 @@ use custicon::ui::draft::{ColorMode, Draft};
 use custicon::ui::palette::Swatch;
 use custicon::ui::picker::Picker;
 use custicon::ui::symbolic::SymbolicSvg;
+use custicon::ui::textures::texture_from_bytes;
 use custicon::ui::window::layout::Notice;
 use custicon::ui::window::{MainWindow, Pictogram};
-use gtk::{gio, glib};
+use gtk::{gdk, gio, glib};
 use support::TestResult;
 
 type Failure = Box<dyn std::error::Error>;
@@ -1430,6 +1431,110 @@ fn nothing_is_cut_at_the_smallest_sizes(app: &adw::Application) -> TestResult {
 
 type Scenario = (&'static str, fn(&adw::Application) -> TestResult);
 
+fn gestures(
+    stage: &Stage,
+) -> Result<(gtk::Picture, gtk::GestureDrag, gtk::EventControllerScroll), Failure> {
+    let widgets = descendants(stage.main.window.upcast_ref()).into_iter();
+    let pictures = widgets.filter_map(|widget| widget.downcast::<gtk::Picture>().ok());
+    for picture in pictures {
+        let controllers = picture.observe_controllers();
+        let controllers: Vec<_> = controllers.iter::<glib::Object>().flatten().collect();
+        let drag = controllers.iter().find_map(|found| found.downcast_ref());
+        let wheel = controllers.iter().find_map(|found| found.downcast_ref());
+        if let (Some(drag), Some(wheel)) = (drag, wheel) {
+            return Ok((
+                picture.clone(),
+                gtk::GestureDrag::clone(drag),
+                gtk::EventControllerScroll::clone(wheel),
+            ));
+        }
+    }
+    Err("no picture to drag on".into())
+}
+
+fn shows_the_draft(stage: &Stage, picture: &gtk::Picture) -> TestResult {
+    let pixels = |texture: &gdk::Texture| {
+        let stride = usize::try_from(texture.width()).unwrap_or(0) * 4;
+        let mut data = vec![0; stride * usize::try_from(texture.height()).unwrap_or(0)];
+        texture.download(&mut data, stride);
+        data
+    };
+    let icon = stage.service.build(&stage.draft()?.to_settings(), None)?;
+    let side = stage.main.editor.preview_size() * stage.main.window.scale_factor();
+    let expected = pixels(&texture_from_bytes(icon.svg.as_bytes(), side.try_into()?)?);
+    let shown = until(|| {
+        let texture = picture.paintable().and_downcast::<gdk::Texture>()?;
+        (pixels(&texture) == expected).then_some(())
+    });
+    Ok(shown.ok_or("the preview does not show the last settings")?)
+}
+
+fn the_preview_follows_every_gesture(app: &adw::Application) -> TestResult {
+    let stage = Stage::new(app, "gestures", &["First", "Second"])?;
+    let (picture, drag, wheel) = gestures(&stage)?;
+    let white = Settings {
+        color: Some("#ffffff".to_owned()),
+        size: 0.4,
+        ..star()
+    };
+    for name in ["First", "Second"] {
+        stage.service.apply(&stage.folder(name)?, &white)?;
+    }
+    stage.main.refresh_if_idle();
+    shows_the_draft(&stage, &picture)?;
+    let drawn = Rc::new(Cell::new(0));
+    let count = Rc::clone(&drawn);
+    picture.connect_paintable_notify(move |_| count.set(count.get() + 1));
+    let move_by = |distance: f64| drag.emit_by_name::<()>("drag-update", &[&distance, &-distance]);
+    let slide = |value: f64| stage.main.editor.x_slider.adjustment.set_value(value);
+    let turn = |step: f64| {
+        let direction = if step % 2.0 == 0.0 { 1.0 } else { -1.0 };
+        wheel.emit_by_name::<bool>("scroll", &[&0.0, &direction]);
+    };
+    drag.emit_by_name::<()>("drag-begin", &[&100.0, &100.0]);
+    let actions: [(&str, &dyn Fn(f64)); 3] =
+        [("drag", &move_by), ("slider", &slide), ("wheel", &turn)];
+    for (name, action) in actions {
+        drawn.set(0);
+        let step = Cell::new(0.0);
+        let followed = until(|| {
+            step.set((step.get() + 1.0) % 20.0);
+            action(step.get());
+            (drawn.get() >= 2).then_some(())
+        });
+        followed.ok_or(format!("{name}: the preview waits for the end"))?;
+        shows_the_draft(&stage, &picture)?;
+    }
+
+    wait(Duration::from_millis(50));
+    drawn.set(0);
+    for step in 0..20 {
+        move_by(f64::from(step));
+    }
+    assert_eq!(drawn.get(), 0);
+    shows_the_draft(&stage, &picture)?;
+    wait(Duration::from_millis(50));
+    assert_eq!(drawn.get(), 1);
+
+    move_by(30.0);
+    drag.emit_by_name::<()>("drag-end", &[&30.0, &-30.0]);
+    assert_eq!(
+        (stage.draft()?.offset_x, stage.draft()?.offset_y),
+        (0.15, -0.15)
+    );
+    let row = stage.main.layout.list.row_at_index(1);
+    stage.main.layout.list.select_row(row.as_ref());
+    assert_eq!(stage.draft()?.offset_x, 0.0);
+    shows_the_draft(&stage, &picture)?;
+    drawn.set(0);
+    drag.emit_by_name::<()>("drag-begin", &[&100.0, &100.0]);
+    move_by(10.0);
+    stage.main.window.destroy();
+    wait(Duration::from_millis(1200));
+    assert_eq!(drawn.get(), 0);
+    Ok(())
+}
+
 const SCENARIOS: &[Scenario] = &[
     (
         "a_folder_is_added_applied_removed_and_restored",
@@ -1484,6 +1589,10 @@ const SCENARIOS: &[Scenario] = &[
     (
         "every_control_is_reached_with_the_keyboard",
         every_control_is_reached_with_the_keyboard,
+    ),
+    (
+        "the_preview_follows_every_gesture",
+        the_preview_follows_every_gesture,
     ),
     (
         "nothing_is_cut_at_the_smallest_sizes",
