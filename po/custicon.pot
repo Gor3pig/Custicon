@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: custicon\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-23 14:28+0100\n"
+"POT-Creation-Date: 2026-12-23 15:32+0100\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -97,157 +97,157 @@ msgstr ""
 msgid "Close"
 msgstr ""
 
-#: src/ui/editor.rs:185
+#: src/ui/editor.rs:198
 msgid "Top Left"
 msgstr ""
 
-#: src/ui/editor.rs:186
+#: src/ui/editor.rs:199
 msgid "Top Right"
 msgstr ""
 
-#: src/ui/editor.rs:187
+#: src/ui/editor.rs:200
 msgid "Bottom Left"
 msgstr ""
 
-#: src/ui/editor.rs:188
+#: src/ui/editor.rs:201
 msgid "Bottom Right"
 msgstr ""
 
-#: src/ui/editor.rs:225 src/ui/editor.rs:534
+#: src/ui/editor.rs:238 src/ui/editor.rs:552
 msgid "Corner"
 msgstr ""
 
-#: src/ui/editor.rs:238
+#: src/ui/editor.rs:251
 msgid "SVG or PNG File…"
 msgstr ""
 
-#: src/ui/editor.rs:239
+#: src/ui/editor.rs:252
 msgid "Letters or Symbols…"
 msgstr ""
 
-#: src/ui/editor.rs:272 src/ui/editor.rs:388
+#: src/ui/editor.rs:285 src/ui/editor.rs:401
 msgid "Choose…"
 msgstr ""
 
-#: src/ui/editor.rs:273
+#: src/ui/editor.rs:286
 msgid "Other Sources"
 msgstr ""
 
-#: src/ui/editor.rs:278
+#: src/ui/editor.rs:291
 msgid "Corner Badge"
 msgstr ""
 
-#: src/ui/editor.rs:280
+#: src/ui/editor.rs:293
 msgid ""
 "A small colored disc with its own pictogram, next to the central one or on "
 "its own"
 msgstr ""
 
-#: src/ui/editor.rs:287 src/ui/editor.rs:509
+#: src/ui/editor.rs:300 src/ui/editor.rs:527
 msgid "Folder Tint"
 msgstr ""
 
-#: src/ui/editor.rs:297 src/ui/editor.rs:510
+#: src/ui/editor.rs:310 src/ui/editor.rs:528
 msgid "Pictogram Color"
 msgstr ""
 
-#: src/ui/editor.rs:307 src/ui/editor.rs:539
+#: src/ui/editor.rs:320 src/ui/editor.rs:557
 msgid "Badge Color"
 msgstr ""
 
-#: src/ui/editor.rs:317
+#: src/ui/editor.rs:330
 msgid "Letters or Symbols"
 msgstr ""
 
-#: src/ui/editor.rs:318
+#: src/ui/editor.rs:331
 msgid "Type 1 to 3 characters"
 msgstr ""
 
-#: src/ui/editor.rs:321
+#: src/ui/editor.rs:334
 msgid "Tint the Pictogram"
 msgstr ""
 
-#: src/ui/editor.rs:322
+#: src/ui/editor.rs:335
 msgid "For a file: applies the chosen color"
 msgstr ""
 
-#: src/ui/editor.rs:329
+#: src/ui/editor.rs:342
 msgid "Remove the central pictogram and keep only the corner badge"
 msgstr ""
 
-#: src/ui/editor.rs:335
+#: src/ui/editor.rs:348
 msgid "Styles"
 msgstr ""
 
-#: src/ui/editor.rs:341
+#: src/ui/editor.rs:354
 msgid "Size"
 msgstr ""
 
-#: src/ui/editor.rs:348
+#: src/ui/editor.rs:361
 msgid "Horizontal"
 msgstr ""
 
-#: src/ui/editor.rs:354
+#: src/ui/editor.rs:367
 msgid "Vertical"
 msgstr ""
 
-#: src/ui/editor.rs:358
+#: src/ui/editor.rs:371
 msgid "Badge Size"
 msgstr ""
 
-#: src/ui/editor.rs:383
+#: src/ui/editor.rs:396
 msgid "Suggestions"
 msgstr ""
 
-#: src/ui/editor.rs:385
+#: src/ui/editor.rs:398
 msgid "Badge Pictogram"
 msgstr ""
 
-#: src/ui/editor.rs:392
+#: src/ui/editor.rs:405
 msgid "No saved styles yet"
 msgstr ""
 
-#: src/ui/editor.rs:400
+#: src/ui/editor.rs:413
 msgid "Save Current Appearance…"
 msgstr ""
 
-#: src/ui/editor.rs:452
+#: src/ui/editor.rs:470
 msgid "Drag the pictogram to move it, scroll to resize it"
 msgstr ""
 
-#: src/ui/editor.rs:456
+#: src/ui/editor.rs:474
 msgid "%d px"
 msgstr ""
 
-#: src/ui/editor.rs:483
+#: src/ui/editor.rs:501
 msgid "Remove the central pictogram"
 msgstr ""
 
-#: src/ui/editor.rs:492
+#: src/ui/editor.rs:510
 msgid "After applying, press F5 in %s if the icon does not show up."
 msgstr ""
 
-#: src/ui/editor.rs:498 src/ui/picker.rs:301
+#: src/ui/editor.rs:516 src/ui/picker.rs:301
 msgid "Pictogram"
 msgstr ""
 
-#: src/ui/editor.rs:507
+#: src/ui/editor.rs:525
 msgid "Colors"
 msgstr ""
 
-#: src/ui/editor.rs:514
+#: src/ui/editor.rs:532
 msgid "Size and Position"
 msgstr ""
 
-#: src/ui/editor.rs:785
+#: src/ui/editor.rs:893
 msgid "Delete Style"
 msgstr ""
 
-#: src/ui/editor.rs:839
+#: src/ui/editor.rs:948
 msgid "“%s”"
 msgstr ""
 
-#: src/ui/editor.rs:840 src/ui/editor.rs:889 src/ui/picker.rs:682
+#: src/ui/editor.rs:949 src/ui/editor.rs:998 src/ui/picker.rs:682
 msgid "No pictogram chosen"
 msgstr ""
 
@@ -1511,7 +1511,7 @@ msgid ""
 msgstr ""
 
 #: data/io.github.gor3pig.Custicon.metainfo.xml.in:25
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:293
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:301
 msgid "Remove an icon at any time: the folder gets back the icon it had before"
 msgstr ""
 
@@ -1582,465 +1582,475 @@ msgid "Dolphin"
 msgstr ""
 
 #: data/io.github.gor3pig.Custicon.metainfo.xml.in:116
-msgid "The preview follows your changes smoothly."
+msgid "The pointer stays on the pictogram while you move it."
 msgstr ""
 
 #: data/io.github.gor3pig.Custicon.metainfo.xml.in:118
+msgid ""
+"The hand and the pictogram move together, without sliding apart when you "
+"move fast"
+msgstr ""
+
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:124
+msgid "The preview follows your changes smoothly."
+msgstr ""
+
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:126
 msgid ""
 "The pictogram moves with the pointer while you drag it, instead of waiting "
 "for you to stop"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:119
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:127
 msgid "The sliders and the mouse wheel are shown in the preview right away too"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:125
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:133
 msgid "Custicon no longer looks busy after it has opened."
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:127
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:135
 msgid ""
 "The busy cursor stops and the icon appears in the dock as soon as the window "
 "opens, instead of fifteen seconds later"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:133
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:141
 msgid "Custicon has a new window: the same features, easier to find."
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:135
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:143
 msgid ""
 "Apply, Cancel and the menu of the folder stay together at the top, and the "
 "settings are grouped by subject"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:136
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:144
 msgid ""
 "Settings that are not applied are kept for each folder while the window is "
 "open, and closing the window asks before losing them"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:137
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:145
 msgid ""
 "Removing an icon is immediate, and its message offers Undo until you close it"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:138
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:146
 msgid ""
 "The sources of the pictogram chooser are listed on the side, and each of "
 "your icon sets has its own page"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:139
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:147
 msgid ""
 "The progress of a regeneration is shown in the window, and a new window "
 "lists the keyboard shortcuts"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:145
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:153
 msgid ""
 "Custicon is entirely rewritten in Rust: same look, same features, faster and "
 "more reliable."
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:147
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:155
 msgid ""
 "The window opens about twice as fast, icons are regenerated about twice as "
 "fast, and the application uses a third less memory"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:148
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:156
 msgid "Your folders, styles, favorites and icon sets are kept as they are"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:149
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:157
 msgid ""
 "Your settings and your icons stay safe after a sudden stop, a full disk, or "
 "two copies of the application at the same time"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:150
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:158
 msgid ""
 "The original icon of a folder is given back even after an interrupted change"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:151
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:159
 msgid ""
 "Damaged or hostile SVG files are refused without slowing down or stopping "
 "the application"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:157
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:165
 msgid "The custom color picker is easier to use."
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:159
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:167
 msgid ""
 "A larger plane to choose a color freely: dragging keeps working when the "
 "pointer leaves the area, and a long press no longer interrupts it"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:160
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:168
 msgid ""
 "A hue bar, a hexadecimal code field, and the previous color shown next to "
 "the new one"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:161
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:169
 msgid "The arrow keys move the choice, and Shift makes bigger steps"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:167
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:175
 msgid "The value fields next to the sliders are simpler."
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:169
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:177
 msgid ""
 "The field next to each slider no longer has plus and minus buttons: type a "
 "value, then press Enter or leave the field"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:175
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:183
 msgid ""
 "A light, dark or system theme, typed values for the sliders, a clearer menu, "
 "and an editor that adapts to the window."
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:177
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:185
 msgid ""
 "Choose System, Light or Dark with three round swatches at the top of the "
 "main menu: the choice is kept from one launch to the next"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:178
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:186
 msgid ""
 "Type a value in the field next to each slider: size, position and badge size"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:179
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:187
 msgid ""
 "The main menu is organized in sections: icons, icon sets, styles and backup"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:180
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:188
 msgid "The custom icon sets dialog is larger"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:181
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:189
 msgid ""
 "The editor adapts to narrow and wide windows: the buttons at the bottom wrap "
 "instead of overflowing, and the preview is drawn larger when there is room"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:187
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:195
 msgid "Your own icon sets, a repair dialog, and icons on symbolic links."
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:189
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:197
 msgid ""
 "Add a folder of SVG files as a set of your own, then add or remove icons one "
 "by one: it appears in the picker and keeps working even if you remove the set"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:190
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:198
 msgid ""
 "A bar tells you how many folders need a check, and one dialog repairs them, "
 "only the way you choose"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:191
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:199
 msgid ""
 "A symbolic link to a folder, on your desktop for example, can have its own "
 "icon with GNOME, Cinnamon and MATE"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:192
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:200
 msgid "Safer handling of damaged data and of unusual text in saved settings"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:198
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:206
 msgid ""
 "A corner badge can now be put alone on a folder, and the texts speak of your "
 "desktop environment."
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:200
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:208
 msgid ""
 "Remove the central pictogram to keep only the corner badge on the folder icon"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:201
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:209
 msgid ""
 "The About dialog, the store entry and the website now name the desktop "
 "environments instead of one file manager"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:207
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:215
 msgid ""
 "Custicon now works with KDE Plasma and other desktops, and can remove "
 "several icons at once."
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:209
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:217
 msgid ""
 "KDE Plasma (Dolphin) and LXQt (PCManFM-Qt) are supported, in addition to "
 "GNOME, Cinnamon and MATE: the right method is chosen automatically"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:210
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:218
 msgid ""
 "With Dolphin and PCManFM-Qt the icon is kept in a small hidden .directory "
 "file inside the folder, which is removed when you remove the icon"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:211
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:219
 msgid ""
 "A banner tells you when your file manager (Thunar, PCManFM, COSMIC Files) "
 "cannot show custom folder icons"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:212
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:220
 msgid ""
 "Remove the icons of several folders in one step, with a confirmation and an "
 "Undo for the whole batch"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:213
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:221
 msgid "The texts now speak of your file manager instead of Nautilus only"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:214
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:222
 msgid ""
 "A corner badge: a small colored disc with its own pictogram next to the "
 "central one"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:215
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:223
 msgid "Save all your settings in one file and restore them later"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:216
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:224
 msgid ""
 "A complete page in the app store, with screenshots, keywords and categories "
 "for every desktop"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:222
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:230
 msgid ""
 "Custicon now works on openSUSE Tumbleweed without changing its permissions."
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:224
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:232
 msgid ""
 "Access to the home folder is now read and write: the read-only form did not "
 "work on every system, and Custicon had to be allowed more access by hand"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:225
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:233
 msgid ""
 "Custicon still never writes in your folders: the icon is saved by the GVfs "
 "service of your session"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:226
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:234
 msgid ""
 "The custom color is now a round rainbow swatch that shows the chosen color "
 "in its center"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:227
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:235
 msgid ""
 "The help and the documentation describe the permissions as they really are"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:233
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:241
 msgid ""
 "A faster interface, readable in dark mode, and a window that remembers its "
 "size."
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:235
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:243
 msgid ""
 "Custicon now asks for GPU acceleration by default, so the interface is drawn "
 "by your graphics card"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:236
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:244
 msgid ""
 "The bundled pictograms (Phosphor, emoji, logos) follow the text color and "
 "are readable in the dark style"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:237
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:245
 msgid ""
 "The folder list and the picker are lighter: regaining focus and switching "
 "sets are quicker"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:238
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:246
 msgid ""
 "The main preview is smaller, and the window opens at a size that shows "
 "everything, then remembers its size and whether it was maximized"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:239
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:247
 msgid ""
 "The help explains how to restore a permission with Flatseal or for an "
 "installation for all users"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:245
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:253
 msgid "Many more pictograms, a roomier editor and several folders at once."
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:247
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:255
 msgid ""
 "The whole Phosphor set (1,500 pictograms), plus about 1,600 monochrome emoji "
 "and 3,400 brand logos, found by name in English or French"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:248
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:256
 msgid ""
 "Suggestions that follow the name of the folder, and your recent and favorite "
 "pictograms"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:249
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:257
 msgid ""
 "A new editor in two columns that needs no scrolling: choose colors from a "
 "palette, drag the pictogram on the preview and scroll to resize it"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:250
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:258
 msgid ""
 "Customize several folders at once, from the folder chooser, by dropping "
 "them, or by ticking them in the list"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:251
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:259
 msgid ""
 "The README is simpler, and the website now has a slideshow and follows the "
 "language of your browser"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:257
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:265
 msgid "More pictograms, a tinted folder and a complete About dialog."
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:259
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:267
 msgid ""
 "Choose a pictogram from the new Phosphor set, bundled with Custicon, as well "
 "as from your icon theme"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:260
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:268
 msgid ""
 "Tint the folder itself: no tint, the accent color of your system, or a color "
 "of your own"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:261
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:269
 msgid "The automatic color of the pictogram follows the tinted folder"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:262
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:270
 msgid ""
 "A complete About dialog with the release notes, and a Help entry (F1) that "
 "opens the guide in your language"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:263
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:271
 msgid ""
 "Custicon detects more reliably when access to the home folder is missing"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:264
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:272
 msgid "The README and the user guide are available in English and French"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:270
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:278
 msgid "New ways to customize and to manage folders."
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:272
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:280
 msgid ""
 "Choose the color of the pictogram: automatic, the accent color of your "
 "system, or your own"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:273
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:281
 msgid "Use letters or symbols as a pictogram"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:274
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:282
 msgid "Save the appearance as named styles, and export or import them"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:275
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:283
 msgid ""
 "The appearance you applied is proposed again for the next folders you add, "
 "and can still be changed"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:276
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:284
 msgid ""
 "Open a folder in Custicon from Nautilus, with a drag and drop, or from the "
 "command line"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:277
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:285
 msgid "Search pictograms in French, and search your customized folders"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:278
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:286
 msgid ""
 "Find a folder that was moved or renamed, undo a removal, and remove all "
 "icons at once"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:279
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:287
 msgid ""
 "A banner offers to regenerate the icons when the icon theme or the accent "
 "color changed"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:280
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:288
 msgid "Finer sliders and a more compact list of folders"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:281
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:289
 msgid ""
 "Custicon explains how to allow access to the home folder when it is missing"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:287
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:295
 msgid "The first stable version of Custicon."
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:289
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:297
 msgid "Put a pictogram on the real folder icon of your current icon theme"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:290
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:298
 msgid ""
 "Choose a pictogram from your icon theme, or use your own SVG or PNG file"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:291
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:299
 msgid ""
 "Let the color be chosen automatically, or set the color, the size and the "
 "position yourself"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:292
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:300
 msgid "See the result live before applying it"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:294
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:302
 msgid "Regenerate every icon after a change of icon theme"
 msgstr ""
 
-#: data/io.github.gor3pig.Custicon.metainfo.xml.in:295
+#: data/io.github.gor3pig.Custicon.metainfo.xml.in:303
 msgid "The content of your folders is never modified"
 msgstr ""
