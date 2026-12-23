@@ -111,6 +111,15 @@
   <content_rating type="oars-1.1"/>
 
   <releases>
+    <release version="2.1.2" date="2026-12-23">
+      <description>
+        <p>The preview follows your changes smoothly.</p>
+        <ul>
+          <li>The pictogram moves with the pointer while you drag it, instead of waiting for you to stop</li>
+          <li>The sliders and the mouse wheel are shown in the preview right away too</li>
+        </ul>
+      </description>
+    </release>
     <release version="2.1.1" date="2026-12-22">
       <description>
         <p>Custicon no longer looks busy after it has opened.</p>

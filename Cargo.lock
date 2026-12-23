@@ -357,7 +357,7 @@ dependencies = [
 
 [[package]]
 name = "custicon"
-version = "2.1.1"
+version = "2.1.2"
 dependencies = [
  "base64",
  "cairo-rs",
