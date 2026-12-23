@@ -1,6 +1,7 @@
 pub mod about;
 pub mod appearance;
 pub mod colorpicker;
+pub mod cursor;
 pub mod dialogs;
 pub mod draft;
 pub mod editor;

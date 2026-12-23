@@ -1535,6 +1535,172 @@ fn the_preview_follows_every_gesture(app: &adw::Application) -> TestResult {
     Ok(())
 }
 
+fn pictogram_center(picture: &gtk::Picture) -> Option<(f64, f64)> {
+    let texture = picture.paintable().and_downcast::<gdk::Texture>()?;
+    let width = usize::try_from(texture.width()).ok()?;
+    let mut data = vec![0; width * 4 * usize::try_from(texture.height()).ok()?];
+    texture.download(&mut data, width * 4);
+    let (mut across, mut down, mut weight) = (0.0, 0.0, 0.0);
+    for (index, pixel) in data.chunks(4).enumerate() {
+        let light = f64::from(*pixel.first()?);
+        across += light * (index % width) as f64;
+        down += light * (index / width) as f64;
+        weight += light;
+    }
+    let zoom = f64::from(picture.width().min(picture.height())) / width as f64;
+    (weight > 0.0).then(|| (across / weight * zoom, down / weight * zoom))
+}
+
+fn write_hand(folder: &Path) -> std::io::Result<()> {
+    let cursors = folder.join("Adwaita/cursors");
+    fs::create_dir_all(&cursors)?;
+    let header = [
+        16,
+        0x10000,
+        1,
+        0xfffd_0002,
+        24,
+        28,
+        36,
+        0xfffd_0002,
+        24,
+        1,
+        8,
+        8,
+        4,
+        4,
+        0,
+    ];
+    let numbers = header.iter().flat_map(|number: &u32| number.to_le_bytes());
+    let pixels = [255_u8; 8 * 8 * 4];
+    let data: Vec<u8> = b"Xcur"
+        .iter()
+        .copied()
+        .chain(numbers)
+        .chain(pixels)
+        .collect();
+    fs::write(cursors.join("grabbing"), data)
+}
+
+fn the_hand_holds_the_pictogram(app: &adw::Application) -> TestResult {
+    let stage = Stage::new(app, "pointer", &["First", "Second"])?;
+    let (picture, drag, _) = gestures(&stage)?;
+    let editor = &stage.main.editor;
+    let hands = stage.root.join("hands");
+    write_hand(&hands)?;
+    editor.cursor_dirs.replace(vec![hands]);
+    let white = Settings {
+        color: Some("#ffffff".to_owned()),
+        ..star()
+    };
+    stage.service.apply(&stage.folder("First")?, &white)?;
+    let between_steps = Settings {
+        offset_x: 0.0123,
+        ..star()
+    };
+    stage
+        .service
+        .apply(&stage.folder("Second")?, &between_steps)?;
+    stage.main.refresh_if_idle();
+    let frames = Rc::new(Cell::new(0));
+    let count = Rc::clone(&frames);
+    picture.add_tick_callback(move |_, _| {
+        count.set(count.get() + 1);
+        glib::ControlFlow::Continue
+    });
+    let pointer = || picture.cursor().and_then(|cursor| cursor.name());
+    let shows = |name: &str| pointer().as_deref() == Some(name);
+    let hand = || editor.hand.position();
+    let begin = || drag.emit_by_name::<()>("drag-begin", &[&50.0, &50.0]);
+    let move_by = |dx: f64, dy: f64| drag.emit_by_name::<()>("drag-update", &[&dx, &dy]);
+    let end = || drag.emit_by_name::<()>("drag-end", &[&0.0, &0.0]);
+    let cancel = || drag.emit_by_name::<()>("cancel", &[&None::<gdk::EventSequence>]);
+
+    for (width, side) in [(960, 200), (880, 96)] {
+        stage.main.window.set_default_size(width, 720);
+        let sized = until(|| (picture.width() == side && picture.height() == side).then_some(()));
+        sized.ok_or(format!("the preview is not {side} pixels wide"))?;
+        shows_the_draft(&stage, &picture)?;
+        let start = pictogram_center(&picture).ok_or("no pictogram")?;
+        begin();
+        let held = hand().ok_or("no hand under the pointer")?;
+        assert!(shows("grabbing"));
+        frames.set(0);
+        until(|| shows("none").then_some(())).ok_or("two pointers are visible")?;
+        assert!(frames.get() >= 2, "no pointer for a moment");
+        for (dx, dy) in [(17.3, -9.6), (-16.4, 8.2), (0.0, 0.0)] {
+            move_by(dx, dy);
+            let (x, y) = (dx.round(), dy.round());
+            shows_the_draft(&stage, &picture)?;
+            let center = pictogram_center(&picture).ok_or("no pictogram")?;
+            let place = hand().ok_or("the hand disappears")?;
+            assert_eq!((place.0 - held.0, place.1 - held.1), (x, y), "{side}");
+            let gap = (center.0 - start.0 - x, center.1 - start.1 - y);
+            assert!(gap.0.abs() < 0.1 && gap.1.abs() < 0.1, "{side}: {gap:?}");
+        }
+        end();
+        assert_eq!((hand(), pointer().as_deref()), (None, Some("grab")));
+    }
+
+    let before = hand();
+    begin();
+    move_by(7.0, 0.0);
+    assert_eq!(stage.draft()?.offset_x, 7.0 / 96.0);
+    let pressed = hand();
+    assert_ne!(pressed, before);
+    shows_the_draft(&stage, &picture)?;
+    assert_ne!(hand(), pressed);
+    end();
+    assert_eq!(stage.draft()?.offset_x, 0.075);
+
+    begin();
+    until(|| shows("none").then_some(())).ok_or("two pointers are visible")?;
+    move_by(-5000.0, 0.0);
+    until(|| hand().is_none().then_some(())).ok_or("the hand stays outside")?;
+    assert!(shows("grabbing"));
+    assert_eq!(stage.draft()?.offset_x, -0.5);
+    move_by(2.0, 0.0);
+    until(|| shows("none").then_some(())).ok_or("the hand does not come back")?;
+    assert!(hand().is_some());
+    cancel();
+    assert_eq!((hand(), pointer().as_deref()), (None, Some("grab")));
+
+    begin();
+    move_by(0.0, 8.0);
+    let row = stage.main.layout.list.row_at_index(1);
+    stage.main.layout.list.select_row(row.as_ref());
+    assert_eq!((hand(), pointer().as_deref()), (None, Some("grab")));
+    let second = stage.draft()?;
+    move_by(20.0, 20.0);
+    assert_eq!(stage.draft()?, second);
+    end();
+    begin();
+    move_by(0.0, 0.0);
+    end();
+    assert_eq!(stage.draft()?, second);
+    assert_eq!(second.offset_x, 0.0123);
+
+    editor.cursor_dirs.replace(Vec::new());
+    begin();
+    move_by(5.0, 0.0);
+    shows_the_draft(&stage, &picture)?;
+    wait(Duration::from_millis(3500));
+    assert_eq!((hand(), pointer().as_deref()), (None, Some("grabbing")));
+    end();
+
+    stage
+        .main
+        .open_files(&[gio::File::for_path(stage.folder("Empty")?)]);
+    let is_empty = || stage.draft().is_ok_and(|draft| !draft.has_glyph());
+    until(|| is_empty().then_some(())).ok_or("the folder already has a pictogram")?;
+    begin();
+    move_by(20.0, 20.0);
+    assert_eq!((hand(), pointer().as_deref()), (None, Some("grabbing")));
+    end();
+    assert!(shows("grab"));
+    Ok(())
+}
+
 const SCENARIOS: &[Scenario] = &[
     (
         "a_folder_is_added_applied_removed_and_restored",
@@ -1594,6 +1760,7 @@ const SCENARIOS: &[Scenario] = &[
         "the_preview_follows_every_gesture",
         the_preview_follows_every_gesture,
     ),
+    ("the_hand_holds_the_pictogram", the_hand_holds_the_pictogram),
     (
         "nothing_is_cut_at_the_smallest_sizes",
         nothing_is_cut_at_the_smallest_sizes,

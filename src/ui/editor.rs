@@ -1,6 +1,6 @@
 use std::cell::{Cell, OnceCell, RefCell};
 use std::fmt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::rc::{Rc, Weak};
 
 use adw::prelude::*;
@@ -12,6 +12,7 @@ use crate::i18n::{fill, gettext};
 use crate::reports::Status;
 use crate::settings::{MAX_OFFSET, MAX_SIZE, MIN_SIZE};
 use crate::textglyph::MAX_CHARACTERS;
+use crate::ui::cursor::{Hand, cursor_dirs};
 use crate::ui::draft::{ColorMode, DEFAULT_BADGE_GLYPH, Draft};
 use crate::ui::format::{folder_name, from_percent, to_percent};
 use crate::ui::palette::{BaseChoice, Palette};
@@ -30,6 +31,7 @@ const MIN_WIDTH: i32 = 330;
 const PANE_WIDTH: i32 = 280;
 const OFFSET_STEP: f64 = 0.005;
 const SCROLL_FACTOR: f64 = 1.06;
+const FRAMES_BEFORE_HIDING: u32 = 3;
 const SUGGESTION_SIZE: i32 = 22;
 const DEFAULT_BADGE_PERCENT: f64 = 30.0;
 const CORNER_SIZE: i32 = 18;
@@ -90,6 +92,8 @@ pub struct Editor {
     pub x_slider: Rc<Slider>,
     pub y_slider: Rc<Slider>,
     pub badge_size_slider: Rc<Slider>,
+    pub hand: Hand,
+    pub cursor_dirs: RefCell<Vec<PathBuf>>,
     banner: adw::Banner,
     bin: adw::BreakpointBin,
     body: gtk::Box,
@@ -119,7 +123,8 @@ pub struct Editor {
     stacked: Cell<bool>,
     status: Cell<Status>,
     preview_size: Cell<i32>,
-    drag_origin: Cell<Option<(f64, f64)>>,
+    drag: Cell<Option<Drag>>,
+    hand_frames: Cell<Option<u32>>,
     on_event: OnceCell<Box<dyn Fn(Event)>>,
 }
 
@@ -138,6 +143,14 @@ impl fmt::Debug for Editor {
             .field("blocked", &self.blocked)
             .finish_non_exhaustive()
     }
+}
+
+#[derive(Debug, Clone, Copy)]
+struct Drag {
+    offsets: (f64, f64),
+    pressed: (f64, f64),
+    moved: (f64, f64),
+    has_moved: bool,
 }
 
 fn snapped(value: f64, lower: f64, upper: f64) -> f64 {
@@ -406,7 +419,10 @@ impl Editor {
                 stacked: Cell::new(false),
                 status: Cell::new(Status::Ok),
                 preview_size: Cell::new(BIG_SIZE),
-                drag_origin: Cell::new(None),
+                drag: Cell::new(None),
+                hand_frames: Cell::new(None),
+                hand: Hand::default(),
+                cursor_dirs: RefCell::new(cursor_dirs()),
                 on_event: OnceCell::new(),
             }
             .with_layout(manager_name)
@@ -439,7 +455,9 @@ impl Editor {
         self.body.append(&self.settings);
         self.bin.set_size_request(MIN_WIDTH, 200);
         self.bin.set_vexpand(true);
-        self.bin.set_child(Some(&self.body));
+        let layers = gtk::Overlay::builder().child(&self.body).build();
+        layers.add_overlay(&self.hand);
+        self.bin.set_child(Some(&layers));
         self.root.set_hexpand(true);
         self.root.append(&self.banner);
         self.root.append(&self.bin);
@@ -447,7 +465,7 @@ impl Editor {
     }
 
     fn fill_preview(&self) {
-        self.big.set_cursor_from_name(Some("grab"));
+        self.end_drag();
         self.big.set_tooltip_text(Some(&gettext(
             "Drag the pictogram to move it, scroll to resize it",
         )));
@@ -652,41 +670,131 @@ impl Editor {
         self.text_row.grab_focus();
     }
 
+    fn show_pointer(&self, name: &str) {
+        self.big.set_cursor_from_name(Some(name));
+        if let Some(window) = self.big.root() {
+            window.set_cursor_from_name(Some("default"));
+            window.set_cursor(None);
+        }
+    }
+
+    fn end_drag(&self) {
+        self.drag.set(None);
+        self.hand_frames.set(None);
+        self.hand.place(None);
+        self.show_pointer("grab");
+    }
+
+    fn finish_drag(&self) {
+        let drag = self.drag.get();
+        self.end_drag();
+        if drag.is_some_and(|drag| drag.has_moved) {
+            let settled = |offset| snapped(offset, -MAX_OFFSET, MAX_OFFSET);
+            self.update_directly(|draft| {
+                draft.offset_x = settled(draft.offset_x);
+                draft.offset_y = settled(draft.offset_y);
+            });
+        }
+    }
+
+    fn whole_pixels(&self, distance: f64) -> f64 {
+        let scale = self.hand.pixel_scale();
+        (distance * scale).round() / scale
+    }
+
+    fn begin_drag(self: &Rc<Self>, x: f64, y: f64) {
+        self.show_pointer("grabbing");
+        let Some(draft) = self.draft().filter(Draft::has_glyph) else {
+            return;
+        };
+        self.drag.set(Some(Drag {
+            offsets: (draft.offset_x, draft.offset_y),
+            pressed: (self.whole_pixels(x), self.whole_pixels(y)),
+            moved: (0.0, 0.0),
+            has_moved: false,
+        }));
+        self.hand.prepare(&self.cursor_dirs.borrow());
+        self.follow_pointer();
+    }
+
+    fn move_drag(&self, dx: f64, dy: f64) {
+        let Some(mut drag) = self.drag.get() else {
+            return;
+        };
+        drag.moved = (self.whole_pixels(dx), self.whole_pixels(dy));
+        drag.has_moved |= drag.moved != (0.0, 0.0);
+        self.drag.set(Some(drag));
+        if !drag.has_moved {
+            return;
+        }
+        let side = f64::from(self.preview_size.get());
+        let moved = |start: f64, by: f64| (start + by / side).clamp(-MAX_OFFSET, MAX_OFFSET);
+        self.update_directly(|draft| {
+            draft.offset_x = moved(drag.offsets.0, drag.moved.0);
+            draft.offset_y = moved(drag.offsets.1, drag.moved.1);
+        });
+    }
+
+    fn follow_pointer(self: &Rc<Self>) {
+        let Some(drag) = self.drag.get() else {
+            return;
+        };
+        let place = gtk::graphene::Point::new(
+            (drag.pressed.0 + drag.moved.0) as f32,
+            (drag.pressed.1 + drag.moved.1) as f32,
+        );
+        let place = self.big.compute_point(&self.hand, &place);
+        let place = place.map(|place| (f64::from(place.x()), f64::from(place.y())));
+        if !self.hand.place(place) {
+            if self.hand_frames.take().is_some() {
+                self.show_pointer("grabbing");
+            }
+            return;
+        }
+        if self.hand_frames.get().is_some() {
+            return;
+        }
+        self.hand_frames.set(Some(0));
+        self.hand.add_tick_callback(clone!(
+            #[weak(rename_to = this)]
+            self,
+            #[upgrade_or]
+            glib::ControlFlow::Break,
+            move |_, _| {
+                let Some(frames) = this.hand_frames.get() else {
+                    return glib::ControlFlow::Break;
+                };
+                this.hand_frames.set(Some(frames + 1));
+                if frames + 1 < FRAMES_BEFORE_HIDING {
+                    return glib::ControlFlow::Continue;
+                }
+                this.big.set_cursor_from_name(Some("none"));
+                glib::ControlFlow::Break
+            }
+        ));
+    }
+
     fn connect_gestures(self: &Rc<Self>) {
         let drag = gtk::GestureDrag::new();
         drag.connect_drag_begin(clone!(
             #[weak(rename_to = this)]
             self,
-            move |_, _, _| {
-                let draft = this.draft();
-                let movable = draft.filter(Draft::has_glyph);
-                this.drag_origin
-                    .set(movable.map(|draft| (draft.offset_x, draft.offset_y)));
-                this.big.set_cursor_from_name(Some("grabbing"));
-            }
+            move |_, x, y| this.begin_drag(x, y)
         ));
         drag.connect_drag_update(clone!(
             #[weak(rename_to = this)]
             self,
-            move |_, dx, dy| {
-                let Some((x, y)) = this.drag_origin.get() else {
-                    return;
-                };
-                let side = f64::from(this.preview_size.get());
-                let moved = |start, by| snapped(start + by / side, -MAX_OFFSET, MAX_OFFSET);
-                this.update_directly(|draft| {
-                    draft.offset_x = moved(x, dx);
-                    draft.offset_y = moved(y, dy);
-                });
-            }
+            move |_, dx, dy| this.move_drag(dx, dy)
         ));
         drag.connect_drag_end(clone!(
             #[weak(rename_to = this)]
             self,
-            move |_, _, _| {
-                this.drag_origin.set(None);
-                this.big.set_cursor_from_name(Some("grab"));
-            }
+            move |_, _, _| this.finish_drag()
+        ));
+        drag.connect_cancel(clone!(
+            #[weak(rename_to = this)]
+            self,
+            move |_, _| this.finish_drag()
         ));
         self.big.add_controller(drag);
         let wheel = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::VERTICAL);
@@ -816,6 +924,7 @@ impl Editor {
     }
 
     pub fn load(&self, draft: Draft, shown: &Shown<'_>) {
+        self.end_drag();
         self.loading.set(true);
         self.writing.set(false);
         self.status.set(shown.status.unwrap_or(Status::Ok));
@@ -953,8 +1062,14 @@ impl Editor {
         self.suggestions_row.set_visible(!suggestions.is_empty());
     }
 
-    pub fn set_preview(&self, big: Option<&gdk::Texture>, small: &[gdk::Texture], note: &str) {
+    pub fn set_preview(
+        self: &Rc<Self>,
+        big: Option<&gdk::Texture>,
+        small: &[gdk::Texture],
+        note: &str,
+    ) {
         self.big.set_paintable(big);
+        self.follow_pointer();
         for (index, picture) in self.small_pictures.iter().enumerate() {
             picture.set_paintable(small.get(index));
         }
